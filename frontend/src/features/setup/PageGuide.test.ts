@@ -96,8 +96,11 @@ describe('buildPageGuide', () => {
     expect(add?.action?.type).toBe('add-provider');
   });
 
-  it('requires bootstrap on routing when finalized sync lacks checkpoint', () => {
-    const model = buildPageGuide('routing', emptyCtx({
+  it('keeps routing bootstrap incomplete on empty system and when hash is missing', () => {
+    const empty = buildPageGuide('routing', emptyCtx());
+    expect(empty.steps.find((step) => step.id === 'rt-bootstrap')?.done).toBe(false);
+
+    const missing = buildPageGuide('routing', emptyCtx({
       providers: [
         { enabled: true, operatorKey: 'a', networkCode: 'ETHEREUM_MAINNET' },
         { enabled: true, operatorKey: 'b', networkCode: 'ETHEREUM_MAINNET' },
@@ -110,8 +113,37 @@ describe('buildPageGuide', () => {
         tipHeight: 0,
       }],
     }));
-    expect(model.steps.find((step) => step.id === 'rt-bootstrap')?.done).toBe(false);
-    expect(pageGuidePendingCount(model)).toBeGreaterThan(0);
+    expect(missing.steps.find((step) => step.id === 'rt-bootstrap')?.done).toBe(false);
+    expect(pageGuidePendingCount(missing)).toBeGreaterThan(0);
+  });
+
+  it('marks routing bootstrap done for BTC-only or hashed finalized sync', () => {
+    const btcOnly = buildPageGuide('routing', emptyCtx({
+      bitcoinSyncs: [{ enabled: true, providerCount: 3, activeProviderCount: 3, tipHeight: 10 }],
+    }));
+    expect(btcOnly.steps.find((step) => step.id === 'rt-bootstrap')?.done).toBe(true);
+
+    const hashed = buildPageGuide('routing', emptyCtx({
+      providers: [
+        { enabled: true, operatorKey: 'a', networkCode: 'ETHEREUM_MAINNET' },
+        { enabled: true, operatorKey: 'b', networkCode: 'ETHEREUM_MAINNET' },
+        { enabled: true, operatorKey: 'c', networkCode: 'ETHEREUM_MAINNET' },
+      ],
+      finalizedSyncs: [{
+        enabled: true,
+        independentOperatorCount: 3,
+        bootstrapCheckpointHash: '0xabc',
+        tipHeight: 1,
+      }],
+    }));
+    expect(hashed.steps.find((step) => step.id === 'rt-bootstrap')?.done).toBe(true);
+  });
+
+  it('uses Turkish guide titles for key pages', () => {
+    expect(buildPageGuide('overview', emptyCtx()).title).toMatch(/Genel bakış/i);
+    expect(buildPageGuide('providers', emptyCtx()).title).toMatch(/RPC uç noktaları/i);
+    expect(buildPageGuide('routing', emptyCtx()).title).toMatch(/Yönlendirme/i);
+    expect(buildPageGuide('settings', emptyCtx()).title).toMatch(/Ayarlar/i);
   });
 
   it('tracks active alerts as required work on alerts page', () => {

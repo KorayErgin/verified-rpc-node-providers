@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Play, ShieldCheck } from 'lucide-react';
 import { appConfig } from '../../config';
+import { useI18n } from '../../i18n';
 
 type VerifiedHeaders = {
   mode: string | null;
@@ -26,6 +27,7 @@ const NETWORKS = [
 ] as const;
 
 export function VerifiedRpcConsole() {
+  const {t}=useI18n();
   const [network, setNetwork] = useState<string>('ETHEREUM_MAINNET');
   const [serviceToken, setServiceToken] = useState('');
   const [payload, setPayload] = useState(DEFAULT_PAYLOAD);
@@ -69,7 +71,7 @@ export function VerifiedRpcConsole() {
       setBody(text);
       if (!response.ok) setError(`HTTP ${response.status}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Verified RPC call failed');
+      setError(err instanceof Error ? err.message : t('Verified RPC call failed'));
     } finally {
       setBusy(false);
     }
@@ -80,17 +82,15 @@ export function VerifiedRpcConsole() {
       <div className="policy-header">
         <span className="policy-network-icon"><ShieldCheck size={20} /></span>
         <div className="policy-network-title">
-          <h3>Verified RPC console</h3>
-          <small>POST /verified-rpc/{'{network}'} · tip-pin + quorum + Option-1 bind</small>
+          <h3>{t('Verified RPC console')}</h3>
+          <small>{t('POST /verified-rpc/{network} · tip-pin + quorum + Option-1 bind')}</small>
         </div>
       </div>
       <p className="strategy-description">
-        Admin UI tokens cannot call verified-RPC. Use a short-lived SERVICE JWT
-        (<code>rpc:*:verify</code> or <code>rpc:{'{NETWORK}'}:verify</code>). Tip sample method:{' '}
-        <code>{sampleMethod}</code>.
+        {t('Admin UI tokens cannot call verified-RPC. Use a short-lived SERVICE JWT ({{scopes}}). Tip sample method: {{method}}.',{scopes:'rpc:*:verify / rpc:{NETWORK}:verify',method:sampleMethod})}
       </p>
       <div className="policy-limits verified-console-controls">
-        <label className="field-label">Network
+        <label className="field-label">{t('Network')}
           <select value={network} onChange={(e) => setNetwork(e.target.value)}>
             {NETWORKS.map((code) => <option key={code} value={code}>{code}</option>)}
           </select>
@@ -105,13 +105,13 @@ export function VerifiedRpcConsole() {
           />
         </label>
       </div>
-      <label className="field-label verified-console-payload">JSON-RPC body
+      <label className="field-label verified-console-payload">{t('JSON-RPC body')}
         <textarea value={payload} onChange={(e) => setPayload(e.target.value)} rows={8} spellCheck={false} />
       </label>
       <div className="policy-footer">
-        <span>Response headers expose mode / height / hash / quorum without wrapping the JSON-RPC body.</span>
+        <span>{t('Response headers expose mode / height / hash / quorum without wrapping the JSON-RPC body.')}</span>
         <button className="button primary compact-button" disabled={busy} onClick={() => void run()}>
-          <Play size={13} />{busy ? 'Calling…' : 'Call verified-rpc'}
+          <Play size={13} />{busy ? t('Calling…') : t('Call verified-rpc')}
         </button>
       </div>
       {error && <div className="notice error-notice"><span>{error}</span></div>}

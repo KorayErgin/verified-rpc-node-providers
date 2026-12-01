@@ -9,6 +9,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { isBootstrapStepDone, missingFinalizedBootstrapCount } from '../../lib/activationStatus';
 
 export type GuidePage =
   | 'overview'
@@ -106,73 +107,73 @@ export function buildPageGuide(page: GuidePage, ctx: PageGuideContext): PageGuid
   const activeAlerts = ctx.alerts.filter((item) => item.status === 'ACTIVE').length;
   const anySyncEnabled =
     ctx.bitcoinSyncs.some((item) => item.enabled) || ctx.finalizedSyncs.some((item) => item.enabled);
-  const missingBootstrap = ctx.finalizedSyncs.filter(
-    (item) => item.enabled && !item.bootstrapCheckpointHash,
-  ).length;
+  const finalizedEnabled = ctx.finalizedSyncs.filter((item) => item.enabled);
+  const missingBootstrap = missingFinalizedBootstrapCount(ctx.finalizedSyncs);
+  const bootstrapDone = isBootstrapStepDone(ctx.bitcoinSyncs, ctx.finalizedSyncs);
 
   switch (page) {
     case 'overview':
       return {
         page,
-        title: 'Overview klavuzu',
+        title: 'Genel bakış klavuzu',
         summary: 'Sağlık özetinden eksikleri gör, sonra ilgili sayfaya geç.',
         steps: [
           {
             id: 'ov-read',
             kind: 'optional',
             title: 'Metrik kartlarını oku',
-            why: 'Provider sağlığı, enable sayısı, 24s trafik ve aktif alert buradan görünür.',
+            why: 'Sağlayıcı sağlığı, etkin sayısı, 24s trafik ve aktif alarm buradan görünür.',
             how: [
-              'Üstteki 4 metriği sırayla kontrol et (healthy / enabled / requests / alerts).',
-              '“Waiting for first RPC probe” görürsen henüz endpoint yok veya probe gelmemiş demektir.',
-              'Aktif alert > 0 ise Alerts sayfasına inmeden önce Overview’daki uyarı kartına bak.',
+              'Üstteki 4 metriği sırayla kontrol et (sağlıklı / etkin / istekler / alarmlar).',
+              '“İlk RPC kontrolü bekleniyor” görürsen henüz uç nokta yok veya kontrol gelmemiş demektir.',
+              'Aktif alarm > 0 ise Alarmlar sayfasına inmeden önce Genel bakıştaki uyarı kartına bak.',
             ],
-            tip: 'Refresh ile 15 sn beklemeden anlık durumu çekebilirsin.',
+            tip: 'Yenile ile 15 sn beklemeden anlık durumu çekebilirsin.',
             done: true,
           },
           {
             id: 'ov-providers',
             kind: 'required',
-            title: 'RPC provider ekle',
-            why: 'Boş sistemde tip-pinned quorum ve verified read üretilmez.',
+            title: 'RPC sağlayıcısı ekle',
+            why: 'Boş sistemde tip kilitli quorum ve verified okuma üretilmez.',
             how: [
-              'Sol menüden RPC endpoints’e gir veya aşağıdaki butonu kullan.',
-              'Add provider ile name, network, RPC URL, operatorKey ve maxRPS doldur.',
-              'Aynı şirketin URL’leri için aynı operatorKey’i kullan (tek oy).',
-              'Kaydettikten sonra Overview’da Enabled endpoints artmalı.',
+              'Sol menüden RPC uç noktalarına gir veya aşağıdaki butonu kullan.',
+              'Sağlayıcı ekle ile ad, ağ, RPC URL, operatör anahtarı ve maxRPS doldur.',
+              'Aynı şirketin URL’leri için aynı operatör anahtarını kullan (tek oy).',
+              'Kaydettikten sonra Genel bakışta Etkin uç noktalar artmalı.',
             ],
-            tip: 'Hedef: her sync ağı için ≥3 bağımsız operatorKey.',
+            tip: 'Hedef: her sync ağı için ≥3 bağımsız operatör anahtarı.',
             done: providerCount > 0,
-            actionLabel: 'RPC endpoints’e git',
+            actionLabel: 'RPC uç noktalarına git',
             action: { type: 'goto', page: 'providers' },
           },
           {
             id: 'ov-sync',
             kind: 'required',
             title: 'Verified sync’i aç',
-            why: 'Tip ancak majority quorum sync açıkken ilerler; aksi halde fail-closed.',
+            why: 'Tip ancak çoğunluk quorum sync açıkken ilerler; aksi halde fail-closed kalır.',
             how: [
-              'Routing policies sayfasına git.',
-              'Bitcoin için UTXO sync panelinde ≥3 bağımsız operatör seçip Enable et.',
-              'ETH/SOL için finalized sync panelinde provider seç, bootstrapCheckpointHash gir, Enable et.',
-              'Overview / Node monitoring’de tip height ve quorum zamanını doğrula.',
+              'Yönlendirme politikaları sayfasına git.',
+              'Bitcoin için UTXO sync panelinde ≥3 bağımsız operatör seçip Etkinleştir.',
+              'ETH/SOL için finalized sync panelinde sağlayıcı seç, bootstrap checkpoint hash gir, Etkinleştir.',
+              'Genel bakış / Düğüm izlemede tip yüksekliği ve quorum zamanını doğrula.',
             ],
             done: syncNetworksReady(ctx),
-            actionLabel: 'Routing’e git',
+            actionLabel: 'Yönlendirmeye git',
             action: { type: 'goto', page: 'routing' },
           },
           {
             id: 'ov-setup',
             kind: 'optional',
-            title: 'İlk kurulum sihirbazını çalıştır',
-            why: 'Uçtan uca next/next yol haritası; boş plane’de hızlı başlangıç.',
+            title: 'Aktivasyon klavuzunu çalıştır',
+            why: 'Uçtan uca adım adım yol haritası; boş sistemde hızlı başlangıç.',
             how: [
-              'Settings → Replay wizard veya bu adımdaki Kurulum butonuna bas.',
-              'Her adımı İleri ile geç; Provider ekle / Routing CTA’larını kullan.',
-              'Provider eklendikten sonra sihirbaz otomatik girişte çıkmaz.',
+              'Ayarlar → Kontrol listesini aç veya bu adımdaki Kurulum butonuna bas.',
+              'Her adımı İleri ile geç; Sağlayıcı ekle / Yönlendirme düğmelerini kullan.',
+              'Sistem aktif olana kadar her girişte aktivasyon klavuzu tekrar açılır.',
             ],
             done: providerCount > 0 && syncNetworksReady(ctx),
-            actionLabel: 'Kurulum wizard',
+            actionLabel: 'Aktivasyon klavuzu',
             action: { type: 'replay-setup' },
           },
         ],
@@ -180,67 +181,67 @@ export function buildPageGuide(page: GuidePage, ctx: PageGuideContext): PageGuid
     case 'providers':
       return {
         page,
-        title: 'RPC endpoints klavuzu',
-        summary: 'Bağımsız operatör kaydı, RPS ve enable — quorum’un temeli.',
+        title: 'RPC uç noktaları klavuzu',
+        summary: 'Bağımsız operatör kaydı, RPS ve etkinleştirme — quorum’un temeli.',
         steps: [
           {
             id: 'pr-add',
             kind: 'required',
             title: 'Bağımsız RPC operatörü ekle',
-            why: 'Verified sync ≥3 distinct operatorKey ister; aynı key tek oy sayılır.',
+            why: 'Verified sync ≥3 farklı operatör anahtarı ister; aynı anahtar tek oy sayılır.',
             how: [
-              'Sağ üstteki Add provider butonuna tıkla.',
-              'Provider name ve blockchain network’ü seç.',
-              'Independent operator key gir (ör. quicknode, alchemy, chainstack — küçük harf).',
-              'Contracted RPS limit’i sözleşme değerine yaz; gateway en fazla %80 kullanır.',
-              'RPC endpoint URL’yi yapıştır (credential’lı URL’lerden kaçın).',
-              'Batch / Archive / Debug kutularını ihtiyaca göre işaretle → Add provider.',
+              'Sağ üstteki Sağlayıcı ekle butonuna tıkla.',
+              'Sağlayıcı adı ve blokzincir ağını seç.',
+              'Bağımsız operatör anahtarı gir (ör. quicknode, alchemy, chainstack — küçük harf).',
+              'Sözleşmeli RPS limitini sözleşme değerine yaz; ağ geçidi en fazla %80 kullanır.',
+              'RPC uç nokta URL’sini yapıştır (kimlik bilgili URL’lerden kaçın).',
+              'Toplu RPC / Arşiv / Debug kutularını ihtiyaca göre işaretle → Sağlayıcı ekle.',
             ],
             tip: ctx.isAdmin
-              ? `Şu an ${distinctOperators} distinct operator, ${providerCount} kayıt.`
-              : 'Viewer hesabı provider ekleyemez; admin gerekir.',
+              ? `Şu an ${distinctOperators} bağımsız operatör, ${providerCount} kayıt.`
+              : 'Görüntüleyici hesabı sağlayıcı ekleyemez; yönetici gerekir.',
             done: distinctOperators >= 3,
-            actionLabel: ctx.isAdmin ? 'Provider ekle formunu aç' : undefined,
+            actionLabel: ctx.isAdmin ? 'Sağlayıcı ekle formunu aç' : undefined,
             action: ctx.isAdmin ? { type: 'add-provider' } : undefined,
           },
           {
             id: 'pr-operator',
             kind: 'required',
-            title: 'operatorKey ve maxRPS düzenle',
-            why: 'Eksik operatorKey sync policy kaydını ve independence kontrolünü bozar.',
+            title: 'Operatör anahtarı ve maxRPS düzenle',
+            why: 'Eksik operatör anahtarı sync politika kaydını ve bağımsızlık kontrolünü bozar.',
             how: [
-              'Providers tablosunda satırdaki kalkan (Operator & RPS) ikonuna tıkla.',
-              'operatorKey’i [a-z0-9._-] formatında, 2–64 karakter olacak şekilde yaz.',
+              'Sağlayıcılar tablosunda satırdaki kalkan (Operatör ve RPS) ikonuna tıkla.',
+              'Operatör anahtarını [a-z0-9._-] formatında, 2–64 karakter olacak şekilde yaz.',
               'maxRPS’i sözleşmendeki değerle güncelle (1–10000).',
-              'Rate-limited until görünüyorsa kapasiteyi düşür veya soğumasını bekle.',
-              'Save controls → tabloda OPERATOR / RPS kolonunu doğrula.',
+              'Hız sınırı uyarısı görünüyorsa kapasiteyi düşür veya soğumasını bekle.',
+              'Kontrolleri kaydet → tabloda OPERATÖR / RPS kolonunu doğrula.',
             ],
             tip: missingOperator
-              ? `${missingOperator} provider’da operatorKey hâlâ eksik.`
-              : 'Sync ağlarında operatorKey dolu görünüyor.',
+              ? `${missingOperator} sağlayıcıda operatör anahtarı hâlâ eksik.`
+              : 'Sync ağlarında operatör anahtarı dolu görünüyor.',
             done: missingOperator === 0 && providerCount > 0,
           },
           {
             id: 'pr-enable',
             kind: 'required',
-            title: 'Endpoint’i enable et',
-            why: 'Disabled provider probe edilmez, sync seçimine girmez, routing’e aday olmaz.',
+            title: 'Uç noktayı etkinleştir',
+            why: 'Devre dışı sağlayıcı kontrol edilmez, sync seçimine girmez, yönlendirmeye aday olmaz.',
             how: [
-              'Tabloda ilgili satırın enable switch’ini aç.',
-              'Birkaç saniye sonra health pill’in HEALTHY / DEGRADED / UNHEALTHY güncellendiğini gör.',
-              'MISCONFIGURED ise URL, chain identity veya network seçimini düzelt.',
-              'Gerekmeyen endpoint’leri kapatarak quorum gürültüsünü azalt.',
+              'Tabloda ilgili satırın etkinleştir anahtarını aç.',
+              'Birkaç saniye sonra sağlık etiketinin SAĞLIKLI / DÜŞÜK / SAĞLIKSIZ güncellendiğini gör.',
+              'Yanlış yapılandırılmışsa URL, zincir kimliği veya ağ seçimini düzelt.',
+              'Gerekmeyen uç noktaları kapatarak quorum gürültüsünü azalt.',
             ],
-            tip: `${enabledCount}/${providerCount} endpoint enable.`,
+            tip: `${enabledCount}/${providerCount} uç nokta etkin.`,
             done: enabledCount > 0,
           },
           {
             id: 'pr-reorder',
             kind: 'optional',
             title: 'Öncelik sırasını sürükle',
-            why: 'Priority, failover sırasında deneme sırasını etkiler.',
+            why: 'Öncelik, yedek geçiş sırasında deneme sırasını etkiler.',
             how: [
-              'Satırın solundaki grip (⋮⋮) tutamacını basılı tut.',
+              'Satırın solundaki tutamacı (⋮⋮) basılı tut.',
               'İstediğin sıraya sürükle ve bırak.',
               'Üsttekiler genelde önce denenir; sağlıklılar tercih edilir.',
             ],
@@ -251,77 +252,81 @@ export function buildPageGuide(page: GuidePage, ctx: PageGuideContext): PageGuid
     case 'routing':
       return {
         page,
-        title: 'Routing & sync klavuzu',
-        summary: 'Failover politikası, tip-pinned sync ve verified console.',
+        title: 'Yönlendirme ve sync klavuzu',
+        summary: 'Yedek geçiş politikası, tip kilitli sync ve verified konsol.',
         steps: [
           {
             id: 'rt-providers',
             kind: 'required',
             title: 'Önce yeterli bağımsız operatörü hazırla',
-            why: 'Sync enable backend’de independence + majority (2/3) ister.',
+            why: 'Sync etkinleştirme backend’de bağımsızlık + çoğunluk (2/3) ister.',
             how: [
-              'RPC endpoints’te aynı ağ için en az 3 farklı operatorKey’li enable provider olsun.',
-              'Operator & RPS kolonunu kontrol et; boş operatorKey’leri doldur.',
-              'Bu adımdan sonra Routing’e dön.',
+              'RPC uç noktalarında aynı ağ için en az 3 farklı operatör anahtarlı etkin sağlayıcı olsun.',
+              'Operatör ve RPS kolonunu kontrol et; boş operatör anahtarlarını doldur.',
+              'Bu adımdan sonra Yönlendirme’ye dön.',
             ],
-            tip: `Distinct operator: ${distinctOperators}`,
+            tip: `Bağımsız operatör: ${distinctOperators}`,
             done: distinctOperators >= 3,
-            actionLabel: 'Providers’a git',
+            actionLabel: 'Sağlayıcılara git',
             action: { type: 'goto', page: 'providers' },
           },
           {
             id: 'rt-policy',
             kind: 'optional',
-            title: 'Failover routing policy ayarla',
-            why: 'Latency / block-lag eşikleri unhealthy provider’ı eler.',
+            title: 'Yedek geçiş yönlendirme politikasını ayarla',
+            why: 'Gecikme / blok geriliği eşikleri sağlıksız sağlayıcıyı eler.',
             how: [
-              'Network policy kartında strategy, maxLatencyMs, maxBlockLag değerlerini gözden geçir.',
-              'failoverEnabled açık olsun; minimumHealthyProviders’ı quorum ihtiyacına göre ayarla.',
-              'Save ile kaydet — güncelleme zamanı kartta görünür.',
+              'Ağ politikası kartında strateji, max gecikme ve max blok geriliği değerlerini gözden geçir.',
+              'Otomatik yedek geçiş açık olsun; minimum sağlıklı sağlayıcıyı quorum ihtiyacına göre ayarla.',
+              'Kaydet — güncelleme zamanı kartta görünür.',
             ],
-            tip: `${ctx.policies.length} policy kayıtlı.`,
+            tip: `${ctx.policies.length} politika kayıtlı.`,
             done: ctx.policies.length > 0,
           },
           {
             id: 'rt-btc',
             kind: 'required',
             title: 'Bitcoin UTXO sync’i aç (veya ETH/SOL finalized)',
-            why: 'Verified tip ancak sync cycle quorum ürettiğinde oluşur.',
+            why: 'Verified tip ancak sync döngüsü quorum ürettiğinde oluşur.',
             how: [
-              'Bitcoin paneli: provider checkbox’larından bağımsız operatörleri seç (≥3).',
-              'pollInterval / batchSize / reorgLookback’i ihtiyaca göre bırak veya sıkılaştır.',
-              'Enable’ı aç → Save. tipHeight / tipHash / lastQuorumAt dolmaya başlamalı.',
-              'ETH veya SOL kullanıyorsan finalized panelde aynı şekilde provider seç.',
+              'Bitcoin paneli: sağlayıcı kutularından bağımsız operatörleri seç (≥3).',
+              'Yoklama aralığı / toplu boyut / reorg geri bakışı ihtiyaca göre bırak veya sıkılaştır.',
+              'Etkinleştir → Kaydet. Tip yüksekliği / hash / son quorum zamanı dolmaya başlamalı.',
+              'ETH veya SOL kullanıyorsan finalized panelde aynı şekilde sağlayıcı seç.',
             ],
-            tip: anySyncEnabled ? 'En az bir sync enable.' : 'Henüz sync enable değil.',
+            tip: anySyncEnabled ? 'En az bir sync etkin.' : 'Henüz sync etkin değil.',
             done: anySyncEnabled,
           },
           {
             id: 'rt-bootstrap',
             kind: 'required',
             title: 'ETH/SOL bootstrap checkpoint hash gir',
-            why: 'Finalized sync ilk enable’da güvenli kök hash olmadan ilerleyemez.',
+            why: 'Finalized sync ilk etkinleştirmede güvenli kök hash olmadan ilerleyemez.',
             how: [
-              'Finalized sync panelinde bootstrapCheckpointHash alanını bul.',
+              'Finalized sync panelinde bootstrap checkpoint hash alanını bul.',
               'Güvendiğin finalized checkpoint hash’ini yapıştır (0x… / base58 ağın formatına göre).',
-              'Provider setini ≥3 bağımsız operatör olacak şekilde işaretle.',
-              'Enable + Save. Eksik bootstrap varsa status/error alanında uyarı görürsün.',
+              'Sağlayıcı kümesini ≥3 bağımsız operatör olacak şekilde işaretle.',
+              'Etkinleştir + Kaydet. Eksik bootstrap varsa durum/hata alanında uyarı görürsün.',
             ],
-            tip: missingBootstrap
-              ? `${missingBootstrap} finalized sync bootstrap bekliyor.`
-              : 'Aktif finalized sync’lerde bootstrap tamam (veya BTC-only kullanıyorsun).',
-            done: missingBootstrap === 0,
+            tip: !bootstrapDone
+              ? (finalizedEnabled.length === 0
+                ? 'ETH/SOL için bootstrap gir veya yalnızca BTC sync aç.'
+                : `${missingBootstrap} finalized sync bootstrap bekliyor.`)
+              : (finalizedEnabled.length === 0
+                ? 'BTC-only: bootstrap gerekmiyor.'
+                : 'Aktif finalized sync’lerde bootstrap tamam.'),
+            done: bootstrapDone,
           },
           {
             id: 'rt-console',
             kind: 'optional',
-            title: 'Verified RPC console ile dene',
-            why: 'Admin JWT /verified-rpc çağırmaz; SERVICE token + header doğrulaması gerekir.',
+            title: 'Verified RPC konsolu ile dene',
+            why: 'Admin JWT /verified-rpc çağırmaz; SERVICE token + başlık doğrulaması gerekir.',
             how: [
-              'POST /api/v1/auth/service-token ile rpc:*:verify scope’lu kısa token al.',
-              'Routing’deki Verified RPC console’a JWT’yi yapıştır.',
-              'Örnek eth_getBlockByNumber / getBlock gibi tip-bound metodu çalıştır.',
-              'Yanıt header’larında X-Verified-Mode / Height / Hash / Quorum’u kontrol et.',
+              'POST /api/v1/auth/service-token ile rpc:*:verify kapsamlı kısa token al.',
+              'Yönlendirmedeki Verified RPC konsoluna JWT’yi yapıştır.',
+              'Örnek eth_getBlockByNumber / getBlock gibi tip bağlı metodu çalıştır.',
+              'Yanıt başlıklarında X-Verified-Mode / Height / Hash / Quorum’u kontrol et.',
               'Quorum yoksa fail-closed hata beklenir — bu doğru davranıştır.',
             ],
             done: syncNetworksReady(ctx),
@@ -331,44 +336,44 @@ export function buildPageGuide(page: GuidePage, ctx: PageGuideContext): PageGuid
     case 'networks':
       return {
         page,
-        title: 'Networks klavuzu',
-        summary: 'Katalog ağları ve bağlı endpoint sağlığını oku.',
+        title: 'Ağlar klavuzu',
+        summary: 'Katalog ağları ve bağlı uç nokta sağlığını oku.',
         steps: [
           {
             id: 'nw-bind',
             kind: 'required',
-            title: 'Bir ağa provider bağla',
-            why: 'Ağ kartları ancak o networkCode’a bağlı endpoint’lerle dolar.',
+            title: 'Bir ağa sağlayıcı bağla',
+            why: 'Ağ kartları ancak o ağa bağlı uç noktalarla dolar.',
             how: [
-              'RPC endpoints → Add provider.',
-              'Blockchain network select’ten hedef ağı seç (ör. ETHEREUM_MAINNET).',
-              'Kaydettikten sonra Networks’te kartın PROVIDERS sayısı artar.',
+              'RPC uç noktaları → Sağlayıcı ekle.',
+              'Blokzincir ağı seçiminden hedef ağı seç (ör. ETHEREUM_MAINNET).',
+              'Kaydettikten sonra Ağlar’da kartın SAĞLAYICILAR sayısı artar.',
             ],
             done: providerCount > 0,
-            actionLabel: 'Providers’a git',
+            actionLabel: 'Sağlayıcılara git',
             action: { type: 'goto', page: 'providers' },
           },
           {
             id: 'nw-toggle',
             kind: 'optional',
             title: 'Tüm katalog ağlarını göster',
-            why: 'Sadece aktif ağlar varsayılan; katalog genişliğini switch açar.',
+            why: 'Varsayılan yalnızca aktif ağlar; katalog genişliğini anahtar açar.',
             how: [
-              'Sayfa üstündeki “Show all networks” switch’ini aç.',
-              'Provider’ı olmayan ağlar DISABLED pill ile listelenir.',
-              'İhtiyacın olan ağa endpoint eklemek için Providers’a dön.',
+              'Sayfa üstündeki “Tüm ağları göster” anahtarını aç.',
+              'Sağlayıcısı olmayan ağlar DEVRE DIŞI etiketiyle listelenir.',
+              'İhtiyacın olan ağa uç nokta eklemek için Sağlayıcılara dön.',
             ],
             done: true,
           },
           {
             id: 'nw-health',
             kind: 'optional',
-            title: 'Head, latency ve healthy sayısını oku',
-            why: 'Kartlar probe özetini gösterir; routing/sync kararını destekler.',
+            title: 'Yükseklik, gecikme ve sağlıklı sayısını oku',
+            why: 'Kartlar kontrol özetini gösterir; yönlendirme/sync kararını destekler.',
             how: [
-              'Kartta PROVIDERS / HEALTHY / AVG LATENCY değerlerini oku.',
-              'Latest observed chain head satırına bak — “Waiting…” ise probe gelmemiş.',
-              'Alttaki provider mini listede her endpoint’in height · latency · status noktasını gör.',
+              'Kartta SAĞLAYICILAR / SAĞLIKLI / ORT. GECİKME değerlerini oku.',
+              'Gözlemlenen son zincir yüksekliği satırına bak — “bekleniyor…” ise kontrol gelmemiş.',
+              'Alttaki sağlayıcı mini listede her uç noktanın yükseklik · gecikme · durum noktasını gör.',
             ],
             done: enabledCount > 0,
           },
@@ -377,33 +382,33 @@ export function buildPageGuide(page: GuidePage, ctx: PageGuideContext): PageGuid
     case 'p2p':
       return {
         page,
-        title: 'P2P nodes klavuzu',
-        summary: 'Opsiyonel peercount gözlemi — verified tip için zorunlu değil.',
+        title: 'P2P düğümleri klavuzu',
+        summary: 'İsteğe bağlı eş sayısı gözlemi — verified tip için zorunlu değil.',
         steps: [
           {
             id: 'p2p-rpc-first',
             kind: 'required',
             title: 'Önce RPC quorum’unu kur',
-            why: 'Custody-grade verified reads RPC majority ile çalışır; P2P yedek gözlemdir.',
+            why: 'Saklama seviyesi verified okumalar RPC çoğunluğu ile çalışır; P2P yedek gözlemdir.',
             how: [
-              'RPC endpoints’te ≥3 bağımsız operatör ekle ve enable et.',
-              'Routing’de ilgili sync’i aç.',
-              'Sonra P2P poller’ı isteğe bağlı etkinleştir.',
+              'RPC uç noktalarında ≥3 bağımsız operatör ekle ve etkinleştir.',
+              'Yönlendirmede ilgili sync’i aç.',
+              'Sonra P2P yoklayıcıyı isteğe bağlı etkinleştir.',
             ],
             done: distinctOperators >= 3,
-            actionLabel: 'Providers’a git',
+            actionLabel: 'Sağlayıcılara git',
             action: { type: 'goto', page: 'providers' },
           },
           {
             id: 'p2p-toggle',
             kind: 'optional',
-            title: 'P2P poller’ı yönet',
-            why: 'Peer count / best-block drift’i ek sinyal verir.',
+            title: 'P2P yoklayıcıyı yönet',
+            why: 'Eş sayısı / best-block sapması ek sinyal verir.',
             how: [
               ctx.isAdmin
-                ? 'Admin kontrollerinden P2P poller’ı aç/kapat.'
-                : 'Viewer hesabı salt okunur — değişiklik için admin gerekir.',
-              'Peercount anomalisi görürsen önce RPC health ve sync observation’a bak.',
+                ? 'Yönetici kontrollerinden P2P yoklayıcıyı aç/kapat.'
+                : 'Görüntüleyici hesabı salt okunur — değişiklik için yönetici gerekir.',
+              'Eş sayısı anomalisi görürsen önce RPC sağlığı ve sync gözlemine bak.',
               'P2P kapalı olsa bile verified RPC çalışmaya devam eder.',
             ],
             done: true,
@@ -413,46 +418,46 @@ export function buildPageGuide(page: GuidePage, ctx: PageGuideContext): PageGuid
     case 'nodes':
       return {
         page,
-        title: 'Node monitoring klavuzu',
-        summary: 'Health skorları ve sync observation timeline.',
+        title: 'Düğüm izleme klavuzu',
+        summary: 'Sağlık skorları ve sync gözlem zaman çizelgesi.',
         steps: [
           {
             id: 'nd-data',
             kind: 'required',
             title: 'İzlenecek veriyi hazırla',
-            why: 'Provider ve sync olmadan monitoring boş kalır.',
+            why: 'Sağlayıcı ve sync olmadan izleme boş kalır.',
             how: [
-              'En az bir enable provider ekle.',
-              'Routing’de sync’i aç ki observation satırları aksın.',
-              'Bu sayfaya dönüp Refresh ile güncelle.',
+              'En az bir etkin sağlayıcı ekle.',
+              'Yönlendirmede sync’i aç ki gözlem satırları aksın.',
+              'Bu sayfaya dönüp Yenile ile güncelle.',
             ],
             done: providerCount > 0,
-            actionLabel: 'Providers’a git',
+            actionLabel: 'Sağlayıcılara git',
             action: { type: 'goto', page: 'providers' },
           },
           {
             id: 'nd-health',
             kind: 'optional',
-            title: 'UNHEALTHY / MISCONFIGURED ayıkla',
-            why: 'Düşük health score routing seçimini ve quorum adaylığını bozar.',
+            title: 'SAĞLIKSIZ / YANLIŞ YAPILANDIRILMIŞ ayıkla',
+            why: 'Düşük sağlık skoru yönlendirme seçimini ve quorum adaylığını bozar.',
             how: [
-              'Provider health listesinde status ve errorMessage oku.',
-              'MISCONFIGURED → URL / chain identity / network uyumsuzluğu düzelt.',
-              'UNHEALTHY → latency, lag veya provider outage; disable veya değiştir.',
-              'Düzeltince score’un yükselmesini bekle veya Refresh at.',
+              'Sağlayıcı sağlık listesinde durum ve hata mesajını oku.',
+              'YANLIŞ YAPILANDIRILMIŞ → URL / zincir kimliği / ağ uyumsuzluğunu düzelt.',
+              'SAĞLIKSIZ → gecikme, gerilik veya sağlayıcı kesintisi; devre dışı bırak veya değiştir.',
+              'Düzeltince skorun yükselmesini bekle veya Yenile’ye bas.',
             ],
             done: enabledCount > 0,
           },
           {
             id: 'nd-mismatch',
             kind: 'optional',
-            title: 'MISMATCH / DISAGREEMENT tara',
+            title: 'UYUŞMAZLIK / ANLAŞMAZLIK tara',
             why: 'Quorum bozulursa tip fail-closed kalır; kök neden burada görünür.',
             how: [
-              'Observation timeline’da verdict kolonunu filtrele: MATCH dışı satırlar.',
-              'Aynı height’ta farklı hash → operatör sapması veya stale node.',
-              'ERROR satırlarında errorCode / latency’ye bak.',
-              'Kötü provider’ı sync provider setinden çıkar veya düzelt.',
+              'Gözlem zaman çizelgesinde karar kolonunu filtrele: EŞLEŞME dışı satırlar.',
+              'Aynı yükseklikte farklı hash → operatör sapması veya bayat düğüm.',
+              'HATA satırlarında hata kodu / gecikmeye bak.',
+              'Kötü sağlayıcıyı sync sağlayıcı kümesinden çıkar veya düzelt.',
             ],
             done: anySyncEnabled,
           },
@@ -461,34 +466,34 @@ export function buildPageGuide(page: GuidePage, ctx: PageGuideContext): PageGuid
     case 'operations':
       return {
         page,
-        title: 'Operations & audit klavuzu',
-        summary: 'Sync cycle ve operasyonel olayların audit trail’i.',
+        title: 'Operasyonlar ve denetim klavuzu',
+        summary: 'Sync döngüsü ve operasyonel olayların denetim kaydı.',
         steps: [
           {
             id: 'op-sync',
             kind: 'required',
-            title: 'Audit üreten sync’i aç',
-            why: 'Sync cycle’lar INFO/WARNING/ERROR event basar; kapalıysa trail boş kalır.',
+            title: 'Denetim üreten sync’i aç',
+            why: 'Sync döngüleri BİLGİ/UYARI/HATA olayları basar; kapalıysa kayıt boş kalır.',
             how: [
-              'Routing’de UTXO veya finalized sync’i enable + save et.',
-              'Birkaç poll interval bekle.',
-              'Operations’ta category / eventType / networkCode satırlarının aktığını gör.',
+              'Yönlendirmede UTXO veya finalized sync’i etkinleştir + kaydet.',
+              'Birkaç yoklama aralığı bekle.',
+              'Operasyonlar’da kategori / olay tipi / ağ kodu satırlarının aktığını gör.',
             ],
-            tip: ctx.operationalEvents ? `${ctx.operationalEvents} event kayıtlı.` : 'Henüz event yok.',
+            tip: ctx.operationalEvents ? `${ctx.operationalEvents} olay kayıtlı.` : 'Henüz olay yok.',
             done: ctx.operationalEvents > 0 || anySyncEnabled,
-            actionLabel: 'Routing’e git',
+            actionLabel: 'Yönlendirmeye git',
             action: { type: 'goto', page: 'routing' },
           },
           {
             id: 'op-filter',
             kind: 'optional',
-            title: 'ERROR / WARNING olaylarını incele',
-            why: 'Fail-closed ve quorum kaybı nedenleri severity ile ayrılır.',
+            title: 'HATA / UYARI olaylarını incele',
+            why: 'Fail-closed ve quorum kaybı nedenleri önem derecesiyle ayrılır.',
             how: [
-              'Severity kolonu ERROR / WARNING olan satırları bul.',
-              'outcome, errorCode, activeProviders / requiredAgreement alanlarını oku.',
-              'Kök neden provider veya sync config ise ilgili sayfaya dönüp düzelt.',
-              'INFO satırları normal cycle kanıtıdır — silme.',
+              'Önem kolonu HATA / UYARI olan satırları bul.',
+              'sonuç, hata kodu, aktif sağlayıcı / gerekli anlaşma alanlarını oku.',
+              'Kök neden sağlayıcı veya sync yapılandırmasıysa ilgili sayfaya dönüp düzelt.',
+              'BİLGİ satırları normal döngü kanıtıdır — silme.',
             ],
             done: ctx.operationalEvents > 0,
           },
@@ -497,48 +502,48 @@ export function buildPageGuide(page: GuidePage, ctx: PageGuideContext): PageGuid
     case 'analytics':
       return {
         page,
-        title: 'Analytics klavuzu',
-        summary: 'Gateway trafik, failover ve 24s health history.',
+        title: 'Analitik klavuzu',
+        summary: 'Ağ geçidi trafiği, yedek geçiş ve 24s sağlık geçmişi.',
         steps: [
           {
             id: 'an-traffic',
             kind: 'required',
-            title: 'Ölçüm için provider / trafik hazırla',
-            why: 'Analytics probe ve gateway isteklerinden beslenir.',
+            title: 'Ölçüm için sağlayıcı / trafik hazırla',
+            why: 'Analitik, kontroller ve ağ geçidi isteklerinden beslenir.',
             how: [
-              'Enable provider’lar ekle — health probe skor üretir.',
-              'SERVICE JWT ile /verified-rpc veya gateway üzerinden istek at.',
-              '24h summary kartlarında requests / success / failover güncellenir.',
+              'Etkin sağlayıcılar ekle — sağlık kontrolü skor üretir.',
+              'SERVICE JWT ile /verified-rpc veya ağ geçidi üzerinden istek at.',
+              '24s özet kartlarında istek / başarı / yedek geçiş güncellenir.',
             ],
             tip:
               ctx.analyticsRequests && ctx.analyticsRequests > 0
                 ? `Son 24s: ${ctx.analyticsRequests} istek.`
-                : 'Henüz gateway isteği yok; probe’lar yine skor üretir.',
+                : 'Henüz ağ geçidi isteği yok; kontroller yine skor üretir.',
             done: providerCount > 0,
-            actionLabel: 'Providers’a git',
+            actionLabel: 'Sağlayıcılara git',
             action: { type: 'goto', page: 'providers' },
           },
           {
             id: 'an-failover',
             kind: 'optional',
-            title: 'Failover oranını yorumla',
-            why: 'Yüksek failover kötü health veya sıkı policy demektir.',
+            title: 'Yedek geçiş oranını yorumla',
+            why: 'Yüksek yedek geçiş kötü sağlık veya sıkı politika demektir.',
             how: [
-              'Summary’de failoverRequests / successRate’e bak.',
-              'Provider breakdown tablosunda attempts vs successes karşılaştır.',
-              'Kötü provider’ı disable et veya latency/lag eşiklerini Routing’de gevşet/sıkılaştır.',
+              'Özette yedek geçiş istekleri / başarı oranına bak.',
+              'Sağlayıcı kırılım tablosunda deneme ve başarıları karşılaştır.',
+              'Kötü sağlayıcıyı kapat veya gecikme/gerilik eşiklerini Yönlendirmede gevşet/sıkılaştır.',
             ],
             done: true,
           },
           {
             id: 'an-history',
             kind: 'optional',
-            title: '24s health history oku',
-            why: 'Trend, tekil spike ile kalıcı degradasyonu ayırır.',
+            title: '24s sağlık geçmişini oku',
+            why: 'Trend, tekil sıçrama ile kalıcı bozulmayı ayırır.',
             how: [
-              'History grafiğinde healthy / degraded / unhealthy bucket’larını oku.',
-              'Düşüş anını Operations / Alerts zaman damgasıyla eşleştir.',
-              'Kalıcı düşüşte Node monitoring’den kök nedeni bul.',
+              'Geçmiş grafiğinde sağlıklı / düşük / sağlıksız dilimleri oku.',
+              'Düşüş anını Operasyonlar / Alarmlar zaman damgasıyla eşleştir.',
+              'Kalıcı düşüşte Düğüm izlemeden kök nedeni bul.',
             ],
             done: true,
           },
@@ -547,35 +552,35 @@ export function buildPageGuide(page: GuidePage, ctx: PageGuideContext): PageGuid
     case 'alerts':
       return {
         page,
-        title: 'Alerts klavuzu',
+        title: 'Alarmlar klavuzu',
         summary: 'Aktif olayları kök nedenine indir.',
         steps: [
           {
             id: 'al-read',
             kind: 'optional',
-            title: 'Alert satırını oku',
-            why: 'Severity, provider, network ve mesaj kök nedeni işaret eder.',
+            title: 'Alarm satırını oku',
+            why: 'Önem, sağlayıcı, ağ ve mesaj kök nedeni işaret eder.',
             how: [
-              'ACTIVE satırları üstte / öne çıkan severity ile tara.',
-              'providerName + networkCode + message üçlüsünü not et.',
-              'createdAt / lastSeenAt ile tekrarlayan mı tek seferlik mi ayır.',
+              'AKTİF satırları üstte / öne çıkan önem ile tara.',
+              'sağlayıcı adı + ağ kodu + mesaj üçlüsünü not et.',
+              'oluşturulma / son görülme ile tekrarlayan mı tek seferlik mi ayır.',
             ],
-            tip: activeAlerts ? `${activeAlerts} aktif alert.` : 'Aktif alert yok.',
+            tip: activeAlerts ? `${activeAlerts} aktif alarm.` : 'Aktif alarm yok.',
             done: true,
           },
           {
             id: 'al-fix',
             kind: 'required',
             title: 'Kök nedeni gider',
-            why: 'Alert’ler kendiliğinden “çözülmez”; provider/sync düzelince resolve olur.',
+            why: 'Alarmlar kendiliğinden “çözülmez”; sağlayıcı/sync düzelince çözülür.',
             how: [
-              'Health / rate-limit ise Providers’ta endpoint’i düzelt veya disable et.',
-              'Sync / quorum ise Routing + Node monitoring’de observation’a bak.',
-              'Düzeltmeden sonra Refresh; status ACTIVE → Resolved olmalı.',
-              'Tekrarlıyorsa poll interval veya provider setini gözden geçir.',
+              'Sağlık / hız sınırı ise Sağlayıcılarda uç noktayı düzelt veya kapat.',
+              'Sync / quorum ise Yönlendirme + Düğüm izlemede gözleme bak.',
+              'Düzeltmeden sonra Yenile; durum AKTİF → Çözüldü olmalı.',
+              'Tekrarlıyorsa yoklama aralığı veya sağlayıcı kümesini gözden geçir.',
             ],
             done: activeAlerts === 0,
-            actionLabel: 'Providers’a git',
+            actionLabel: 'Sağlayıcılara git',
             action: { type: 'goto', page: 'providers' },
           },
         ],
@@ -583,31 +588,31 @@ export function buildPageGuide(page: GuidePage, ctx: PageGuideContext): PageGuid
     case 'settings':
       return {
         page,
-        title: 'Settings klavuzu',
-        summary: 'Tema, dil ve ilk kurulum sihirbazı.',
+        title: 'Ayarlar klavuzu',
+        summary: 'Tema, dil ve aktivasyon klavuzu.',
         steps: [
           {
             id: 'st-setup',
             kind: 'required',
-            title: 'Boş sistemde ilk kurulumu bitir',
-            why: 'Provider yoksa verified stack çalışmaz; setup wizard yolu gösterir.',
+            title: 'Boş sistemde aktivasyonu bitir',
+            why: 'Sağlayıcı yoksa verified yığın çalışmaz; aktivasyon klavuzu yolu gösterir.',
             how: [
-              'Account bölümünde Replay wizard’a bas.',
-              'Provider ekle → operator/RPS → sync → SERVICE JWT adımlarını İleri ile geç.',
-              'CTA butonları ilgili formu/sayfayı açar; iş bitince Overview’a dön.',
+              'Hesap bölümünde Kontrol listesini aç’a bas.',
+              'Sağlayıcı ekle → operatör/RPS → sync → SERVICE JWT adımlarını İleri ile geç.',
+              'Düğmeler ilgili formu/sayfayı açar; iş bitince Genel bakışa dön.',
             ],
-            tip: providerCount === 0 ? 'Hâlâ provider yok.' : 'Temel kurulum tamam.',
+            tip: providerCount === 0 ? 'Hâlâ sağlayıcı yok.' : 'Temel kurulum tamam.',
             done: providerCount > 0,
-            actionLabel: 'Kurulum wizard',
+            actionLabel: 'Aktivasyon klavuzu',
             action: { type: 'replay-setup' },
           },
           {
             id: 'st-theme',
             kind: 'optional',
             title: 'Temayı değiştir',
-            why: 'Light/dark tercihi bu cihazda saklanır.',
+            why: 'Açık/koyu tercihi bu cihazda saklanır.',
             how: [
-              'Appearance kartında Light veya Dark seç.',
+              'Görünüm kartında Açık veya Koyu seç.',
               'Önizleme kutusu seçimi doğrular; sayfa anında yenilenir.',
             ],
             done: true,
@@ -616,10 +621,10 @@ export function buildPageGuide(page: GuidePage, ctx: PageGuideContext): PageGuid
             id: 'st-lang',
             kind: 'optional',
             title: 'Dili değiştir',
-            why: 'UI metinleri EN/TR arasında geçer.',
+            why: 'Arayüz metinleri EN/TR arasında geçer.',
             how: [
-              'Language select’ten English veya Turkish seç.',
-              'Nav, heading ve form etiketlerinin güncellendiğini kontrol et.',
+              'Dil seçiminden İngilizce veya Türkçe seç.',
+              'Menü, başlık ve form etiketlerinin güncellendiğini kontrol et.',
             ],
             done: true,
           },
@@ -670,8 +675,8 @@ export function PageGuideWizard({
           <div className="setup-brand">
             <span className="brand-mark"><CircleHelp size={18} /></span>
             <div>
-              <b>sayfa<span>guide</span></b>
-              <small>STEP BY STEP</small>
+              <b>sayfa<span>klavuzu</span></b>
+              <small>ADIM ADIM</small>
             </div>
           </div>
           <ol className="setup-steps">
@@ -695,7 +700,7 @@ export function PageGuideWizard({
         </aside>
 
         <section className="setup-panel">
-          <button className="setup-close icon-button" onClick={finish} aria-label="Close page guide">
+          <button className="setup-close icon-button" onClick={finish} aria-label="Sayfa klavuzunu kapat">
             <X size={16} />
           </button>
           <div className="setup-progress"><i style={{ width: `${progress}%` }} /></div>

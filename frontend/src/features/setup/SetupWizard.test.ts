@@ -27,9 +27,9 @@ describe('buildActivationPlan', () => {
   it('starts inactive with all required steps open on empty system', () => {
     const plan = buildActivationPlan(emptyCtx());
     expect(plan.total).toBe(6);
-    expect(plan.completed).toBe(1); // bootstrap auto-complete when no finalized sync enabled
+    expect(plan.completed).toBe(0);
     expect(plan.active).toBe(false);
-    expect(plan.percent).toBe(Math.round((1 / 6) * 100));
+    expect(plan.percent).toBe(0);
     expect(plan.steps.map((step) => step.id)).toEqual([
       'providers',
       'operator-rps',
@@ -38,14 +38,8 @@ describe('buildActivationPlan', () => {
       'bootstrap',
       'tip-live',
     ]);
-    expect(plan.steps.find((step) => step.id === 'bootstrap')?.done).toBe(true);
-    expect(plan.steps.filter((step) => !step.done).map((step) => step.id)).toEqual([
-      'providers',
-      'operator-rps',
-      'enable',
-      'sync-enable',
-      'tip-live',
-    ]);
+    expect(plan.steps.find((step) => step.id === 'bootstrap')?.done).toBe(false);
+    expect(plan.steps.every((step) => !step.done)).toBe(true);
   });
 
   it('completes providers only with ≥3 distinct enabled operators', () => {
@@ -83,7 +77,7 @@ describe('buildActivationPlan', () => {
       ],
     }));
     expect(plan.steps.find((step) => step.id === 'operator-rps')?.done).toBe(false);
-    expect(plan.steps.find((step) => step.id === 'operator-rps')?.tip).toMatch(/1 satırda/);
+    expect(plan.steps.find((step) => step.id === 'operator-rps')?.tip).toMatch(/1 satırda operatör anahtarı eksik/);
   });
 
   it('requires enable + healthy for enable step', () => {
@@ -113,7 +107,10 @@ describe('buildActivationPlan', () => {
     expect(eth.steps.find((step) => step.id === 'sync-enable')?.done).toBe(true);
   });
 
-  it('requires bootstrap hash only for enabled finalized syncs', () => {
+  it('requires bootstrap hash for enabled finalized syncs, or BTC-only sync', () => {
+    const empty = buildActivationPlan(emptyCtx());
+    expect(empty.steps.find((step) => step.id === 'bootstrap')?.done).toBe(false);
+
     const missing = buildActivationPlan(emptyCtx({
       finalizedSyncs: [{
         enabled: true,
@@ -135,6 +132,11 @@ describe('buildActivationPlan', () => {
       }],
     }));
     expect(ok.steps.find((step) => step.id === 'bootstrap')?.done).toBe(true);
+
+    const btcOnly = buildActivationPlan(emptyCtx({
+      bitcoinSyncs: [{ enabled: true, activeProviderCount: 3, tipHeight: 0, tipHash: '' }],
+    }));
+    expect(btcOnly.steps.find((step) => step.id === 'bootstrap')?.done).toBe(true);
   });
 
   it('marks tip-live from bitcoin or finalized tip height+hash', () => {

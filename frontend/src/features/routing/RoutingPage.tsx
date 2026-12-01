@@ -28,11 +28,11 @@ export function RoutingPage({policies,health,providers,bitcoinSyncs,bitcoinObser
       <div className="metric-card"><div className="metric-top"><span>{t('Failover')}</span><i className="metric-icon blue"><RotateCw size={17}/></i></div><div className="metric-value">{policies.filter(p=>p.failoverEnabled).length}<small className="metric-total"> / {policies.length}</small></div><div className="metric-delta"><span className="delta-dot"/>{t('Policies with fallback enabled')}</div></div>
       <div className="metric-card"><div className="metric-top"><span>{t('Selection model')}</span><i className="metric-icon amber"><Zap size={17}/></i></div><div className="metric-value text-metric">{t('Adaptive')}</div><div className="metric-delta"><span className="delta-dot"/>{t('Health-aware provider selection')}</div></div>
     </section>
-    <div className="section-title"><div><h2>Verified Bitcoin RPC</h2><p>Configure continuous N-provider, M-of-N header verification.</p></div></div>
+    <div className="section-title"><div><h2>{t('Verified Bitcoin RPC')}</h2><p>{t('Configure continuous N-provider, M-of-N header verification.')}</p></div></div>
     {bitcoinSyncs.map(sync=><BitcoinSyncPanel key={sync.networkCode} policy={sync} providers={providers} health={health} observations={bitcoinObservations.filter(item=>item.networkCode===sync.networkCode)} isAdmin={isAdmin} onSave={onSaveBitcoinSync}/>)}
-    <div className="section-title"><div><h2>Verified finalized RPC</h2><p>Configure strict-majority finalized checkpoints for Ethereum and Solana.</p></div></div>
+    <div className="section-title"><div><h2>{t('Verified finalized RPC')}</h2><p>{t('Configure strict-majority finalized checkpoints for Ethereum and Solana.')}</p></div></div>
     {finalizedSyncs.map(sync=><FinalizedSyncPanel key={sync.networkCode} policy={sync} providers={providers} health={health} observations={finalizedObservations.filter(item=>item.networkCode===sync.networkCode)} isAdmin={isAdmin} onSave={onSaveFinalizedSync}/>)}
-    <div className="section-title"><div><h2>Verified RPC console</h2><p>Probe tip-pinned /verified-rpc with a SERVICE verify-scoped JWT.</p></div></div>
+    <div className="section-title"><div><h2>{t('Verified RPC console')}</h2><p>{t('Probe tip-pinned /verified-rpc with a SERVICE verify-scoped JWT.')}</p></div></div>
     <VerifiedRpcConsole />
     <div className="section-title"><div><h2>{t('Network routing policies')}</h2><p>{t('Choose how the gateway ranks providers and handles fallback.')}</p></div><span className="policy-hint"><CircleHelp size={13}/> {t('Changes take effect immediately')}</span></div>
     {!policies.length&&<div className="card empty-state-box"><SlidersHorizontal size={20}/><b>{t('No networks configured')}</b><span>{t('Add a provider to create a routing policy.')}</span></div>}

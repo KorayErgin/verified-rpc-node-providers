@@ -8,6 +8,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { isBootstrapStepDone, missingFinalizedBootstrapCount } from '../../lib/activationStatus';
 
 export type SetupAction =
   | { type: 'providers'; openAdd?: boolean }
@@ -65,9 +66,9 @@ export function buildActivationPlan(ctx: ActivationContext): ActivationPlan {
   ).size;
   const anySyncEnabled =
     ctx.bitcoinSyncs.some((item) => item.enabled) || ctx.finalizedSyncs.some((item) => item.enabled);
-  const missingBootstrap = ctx.finalizedSyncs.filter(
-    (item) => item.enabled && !item.bootstrapCheckpointHash,
-  ).length;
+  const finalizedEnabled = ctx.finalizedSyncs.filter((item) => item.enabled);
+  const missingBootstrap = missingFinalizedBootstrapCount(ctx.finalizedSyncs);
+  const bootstrapDone = isBootstrapStepDone(ctx.bitcoinSyncs, ctx.finalizedSyncs);
   const tipLive =
     ctx.bitcoinSyncs.some((item) => item.enabled && item.tipHeight > 0 && !!item.tipHash) ||
     ctx.finalizedSyncs.some((item) => item.enabled && item.tipHeight > 0 && !!item.tipHash);
@@ -78,14 +79,14 @@ export function buildActivationPlan(ctx: ActivationContext): ActivationPlan {
       title: 'Bağımsız RPC operatörleri ekle',
       why: 'Sistem aktif olmak için quorum adayı endpoint’lere ihtiyaç duyar. Aynı şirket = aynı operatorKey = tek oy.',
       how: [
-        'RPC endpoints → Add provider.',
-        'Name, network, RPC URL, operatorKey ve maxRPS doldur.',
-        'Aynı sync ağı için en az 3 farklı operatorKey ekle (ör. quicknode, alchemy, chainstack).',
+        'RPC uç noktaları → Sağlayıcı ekle.',
+        'Ad, ağ, RPC URL, operatör anahtarı ve maxRPS doldur.',
+        'Aynı sync ağı için en az 3 farklı operatör anahtarı ekle (ör. quicknode, alchemy, chainstack).',
         'Kaydettikten sonra bu listedeki tik otomatik yeşile döner.',
       ],
-      tip: `${providerCount} provider · ${distinctOperators} distinct operator`,
+      tip: `${providerCount} sağlayıcı · ${distinctOperators} bağımsız operatör`,
       done: distinctOperators >= 3,
-      actionLabel: ctx.isAdmin ? 'Provider ekle' : undefined,
+      actionLabel: ctx.isAdmin ? 'Sağlayıcı ekle' : undefined,
       action: ctx.isAdmin ? { type: 'providers', openAdd: true } : undefined,
     },
     {
@@ -93,74 +94,78 @@ export function buildActivationPlan(ctx: ActivationContext): ActivationPlan {
       title: 'operatorKey ve maxRPS tamamla',
       why: 'Eksik operatorKey independence kontrolünü ve sync kaydını bozar.',
       how: [
-        'Providers tablosunda kalkan ikonundan Operator & RPS modalını aç.',
-        'operatorKey’i [a-z0-9._-] formatında doldur.',
-        'Contracted maxRPS’i gir → Save controls.',
-        'Tüm BTC/ETH/SOL satırlarında OPERATOR kolonu dolu olmalı.',
+        'Sağlayıcılar tablosunda kalkan ikonundan Operatör ve RPS penceresini aç.',
+        'Operatör anahtarını [a-z0-9._-] formatında doldur.',
+        'Sözleşmeli maxRPS’i gir → Kontrolleri kaydet.',
+        'Tüm BTC/ETH/SOL satırlarında OPERATÖR kolonu dolu olmalı.',
       ],
-      tip: missingOperator ? `${missingOperator} satırda operatorKey eksik` : 'Operator alanları dolu',
+      tip: missingOperator ? `${missingOperator} satırda operatör anahtarı eksik` : 'Operatör alanları dolu',
       done: providerCount > 0 && missingOperator === 0,
-      actionLabel: 'RPC endpoints',
+      actionLabel: 'RPC uç noktaları',
       action: { type: 'providers' },
     },
     {
       id: 'enable',
-      title: 'Endpoint’leri enable et ve healthy doğrula',
-      why: 'Disabled veya unhealthy provider sync/routing adayı olmaz.',
+      title: 'Uç noktaları etkinleştir ve sağlıklı olduğunu doğrula',
+      why: 'Devre dışı veya sağlıksız sağlayıcı sync/yönlendirme adayı olmaz.',
       how: [
-        'Tabloda enable switch’lerini aç.',
-        'Health pill’in HEALTHY / DEGRADED olduğunu kontrol et.',
-        'MISCONFIGURED ise URL veya network’ü düzelt.',
-        'En az bir healthy enable provider bu adımı tamamlar; quorum için üçü de sağlıklı olmalı.',
+        'Tabloda etkinleştir anahtarlarını aç.',
+        'Sağlık etiketinin SAĞLIKLI / DÜŞÜK olduğunu kontrol et.',
+        'Yanlış yapılandırılmışsa URL veya ağı düzelt.',
+        'En az bir sağlıklı ve etkin sağlayıcı bu adımı tamamlar; quorum için üçü de sağlıklı olmalı.',
       ],
-      tip: `${enabledCount} enable · ${ctx.healthyProviders} healthy`,
+      tip: `${enabledCount} etkin · ${ctx.healthyProviders} sağlıklı`,
       done: enabledCount > 0 && ctx.healthyProviders > 0,
-      actionLabel: 'RPC endpoints',
+      actionLabel: 'RPC uç noktaları',
       action: { type: 'providers' },
     },
     {
       id: 'sync-enable',
-      title: 'Verified sync policy’yi aç',
-      why: 'Tip-pinned verified reads ancak majority quorum sync açıkken üretilir.',
+      title: 'Verified sync politikasını aç',
+      why: 'Tip kilitli verified okumalar ancak çoğunluk quorum sync açıkken üretilir.',
       how: [
-        'Routing policies’e git.',
-        'Bitcoin: UTXO sync’te ≥3 bağımsız operatör seç → Enable → Save.',
-        'ETH/SOL: finalized sync’te ≥3 operatör seç → Enable → Save.',
-        'En az bir ağda sync enable olduğunda bu adım tamamlanır.',
+        'Yönlendirme politikalarına git.',
+        'Bitcoin: UTXO sync’te ≥3 bağımsız operatör seç → Etkinleştir → Kaydet.',
+        'ETH/SOL: finalized sync’te ≥3 operatör seç → Etkinleştir → Kaydet.',
+        'En az bir ağda sync etkin olduğunda bu adım tamamlanır.',
       ],
-      tip: anySyncEnabled ? 'Sync enable' : 'Sync hâlâ kapalı',
+      tip: anySyncEnabled ? 'Sync etkin' : 'Sync hâlâ kapalı',
       done: anySyncEnabled,
-      actionLabel: 'Routing / sync',
+      actionLabel: 'Yönlendirme / sync',
       action: { type: 'routing' },
     },
     {
       id: 'bootstrap',
-      title: 'ETH/SOL bootstrap checkpoint hash',
-      why: 'Finalized sync ilk enable’da güvenli kök hash olmadan ilerleyemez. Sadece BTC kullanıyorsan bu adım otomatik tamam sayılır.',
+      title: 'ETH/SOL bootstrap checkpoint hash’i',
+      why: 'Finalized sync ilk etkinleştirmede güvenli kök hash olmadan ilerleyemez. Yalnızca BTC kullanıyorsan bu adım otomatik tamam sayılır.',
       how: [
-        'Finalized sync panelinde bootstrapCheckpointHash alanını doldur.',
+        'Finalized sync panelinde bootstrap checkpoint hash alanını doldur.',
         'Güvendiğin finalized checkpoint hash’ini yapıştır.',
-        'Save sonrası missing bootstrap uyarısı kalkmalı.',
-        'Yalnızca Bitcoin sync kullanıyorsan finalized enable etme — adım tamam kalır.',
+        'Kaydettikten sonra eksik bootstrap uyarısı kalkmalı.',
+        'Yalnızca Bitcoin sync kullanıyorsan finalized’ı etkinleştirme — adım tamam kalır.',
       ],
-      tip: missingBootstrap ? `${missingBootstrap} finalized sync bootstrap bekliyor` : 'Bootstrap tamam / gerekmiyor',
-      done: missingBootstrap === 0,
-      actionLabel: 'Routing / sync',
+      tip: !bootstrapDone
+        ? (finalizedEnabled.length === 0
+          ? 'ETH/SOL için bootstrap gir veya yalnızca BTC sync aç'
+          : `${missingBootstrap} finalized sync bootstrap bekliyor`)
+        : (finalizedEnabled.length === 0 ? 'BTC-only: bootstrap gerekmiyor' : 'Bootstrap tamam'),
+      done: bootstrapDone,
+      actionLabel: 'Yönlendirme / sync',
       action: { type: 'routing' },
     },
     {
       id: 'tip-live',
       title: 'Verified tip’in canlı olduğunu doğrula',
-      why: 'Sistem ancak tipHeight + tipHash quorum’dan geldikten sonra aktif kabul edilir.',
+      why: 'Sistem ancak tip yüksekliği ve hash quorum’dan geldikten sonra aktif kabul edilir.',
       how: [
-        'Routing sync kartında tipHeight / tipHash / lastQuorumAt dolsun.',
-        'Node monitoring’de MATCH observation’ları gör.',
-        'Verified RPC console’da SERVICE JWT ile tip-bound çağrı dene.',
-        'X-Verified-Mode / Height / Hash / Quorum header’larını kontrol et.',
+        'Yönlendirme sync kartında tip yüksekliği / hash / son quorum zamanı dolsun.',
+        'Düğüm izlemede EŞLEŞME gözlemlerini gör.',
+        'Verified RPC konsolunda SERVICE JWT ile tip bağlı çağrı dene.',
+        'X-Verified-Mode / Height / Hash / Quorum başlıklarını kontrol et.',
       ],
       tip: tipLive ? 'Tip canlı' : 'Quorum tip’i henüz yok',
       done: tipLive,
-      actionLabel: 'Routing / console',
+      actionLabel: 'Yönlendirme / konsol',
       action: { type: 'routing' },
     },
   ];
@@ -225,7 +230,7 @@ export function SetupWizard({
             <span className="brand-mark"><Blocks size={18} /></span>
             <div>
               <b>verified<span>rpc</span></b>
-              <small>ACTIVATION</small>
+              <small>AKTİVASYON</small>
             </div>
           </div>
 
@@ -255,7 +260,7 @@ export function SetupWizard({
           </ol>
           <div className="setup-rail-foot">
             <Sparkles size={14} />
-            <span>{plan.active ? 'Tüm zorunlu adımlar yeşil' : `${plan.total - plan.completed} adım kaldı`}</span>
+            <span>{plan.active ? 'Tüm zorunlu adımlar tamam' : `${plan.total - plan.completed} adım kaldı`}</span>
           </div>
         </aside>
 
@@ -353,10 +358,10 @@ export function ActivationProgressCard({
         </div>
         <button type="button" className="button primary" onClick={onOpen}>Adım adım devam et</button>
         {next?.action?.type === 'providers' && (
-          <button type="button" className="button secondary" onClick={() => onGo('providers')}>Providers</button>
+          <button type="button" className="button secondary" onClick={() => onGo('providers')}>Sağlayıcılar</button>
         )}
         {next?.action?.type === 'routing' && (
-          <button type="button" className="button secondary" onClick={() => onGo('routing')}>Routing</button>
+          <button type="button" className="button secondary" onClick={() => onGo('routing')}>Yönlendirme</button>
         )}
       </div>
     </section>
