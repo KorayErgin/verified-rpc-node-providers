@@ -1,0 +1,42 @@
+server:
+  port: 8080
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:h2:mem:custody;DB_CLOSE_DELAY=-1}
+    username: ${SPRING_DATASOURCE_USERNAME:sa}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 1
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+app:
+  jwt:
+    secret: ${JWT_SECRET:local-development-jwt-signing-key-change-before-deploy}
+  bootstrap:
+    admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:Admin123!ChangeMe}
+    viewer-password: ${BOOTSTRAP_VIEWER_PASSWORD:Viewer123!ChangeMe}
+    service-client-id: ${SERVICE_CLIENT_ID:custody-core}
+    service-client-secret: ${SERVICE_CLIENT_SECRET:LocalServiceSecret123!ChangeMe}
+  p2p:
+    enabled: ${P2P_GATEWAY_ENABLED:true}
+    listen-address: ${P2P_LISTEN_ADDRESS:0.0.0.0}
+    bitcoin-listen-port: ${P2P_BITCOIN_PORT:8333}
+    bitcoin-signet-listen-port: ${P2P_BITCOIN_SIGNET_PORT:38333}
+    dogecoin-listen-port: ${P2P_DOGECOIN_PORT:22556}
+    litecoin-listen-port: ${P2P_LITECOIN_PORT:9333}
+    max-connections: ${P2P_MAX_CONNECTIONS:64}
+    failover-cooldown-ms: ${P2P_FAILOVER_COOLDOWN_MS:30000}
+  utxo-sync:
+    coordinator-delay-ms: ${UTXO_SYNC_COORDINATOR_DELAY_MS:5000}
+  reporting:
+    retention-days: ${REPORTING_RETENTION_DAYS:90}
+    retention-cron: ${REPORTING_RETENTION_CRON:0 30 2 * * *}

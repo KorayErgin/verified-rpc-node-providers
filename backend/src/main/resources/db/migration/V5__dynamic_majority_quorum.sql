@@ -1,0 +1,2 @@
+ALTER TABLE utxo_sync_state ADD COLUMN IF NOT EXISTS active_provider_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE utxo_sync_state ADD COLUMN IF NOT EXISTS required_agreement INTEGER NOT NULL DEFAULT 0;
