@@ -13,6 +13,21 @@ import { NodeMonitoringPage } from './features/monitoring/NodeMonitoringPage';
 import { NetworkIcon } from './components/NetworkIcon';
 import { useI18n, type Language } from './i18n';
 import { isValidMaxRps, isValidOperatorKey, requiresOperatorKey, validateProviderCreate } from './lib/providerControls';
+import {
+  ActivationProgressCard,
+  SetupWizard,
+  buildActivationPlan,
+  type SetupAction,
+} from './features/setup/SetupWizard';
+import {
+  PageGuideWizard,
+  buildPageGuide,
+  clearPageGuideDismissals,
+  dismissPageGuide,
+  isPageGuideDismissed,
+  pageGuidePendingCount,
+  type GuideAction,
+} from './features/setup/PageGuide';
 import './style.css';
 
 type Session = { accessToken: string; username: string; role: 'ROLE_ADMIN' | 'ROLE_VIEWER'; expiresAt: string };
@@ -90,6 +105,10 @@ export default function App() {
   const [editProvider, setEditProvider] = useState<Provider | null>(null);
   const [editOperator, setEditOperator] = useState('');
   const [editMaxRps, setEditMaxRps] = useState(75);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [setupBootstrapped, setSetupBootstrapped] = useState(false);
+  const [pageGuideOpen, setPageGuideOpen] = useState(false);
+  const [pageGuideBootstrappedFor, setPageGuideBootstrappedFor] = useState<Page | null>(null);
   const isAdmin = session?.role === 'ROLE_ADMIN';
 
   async function refresh() {
@@ -140,6 +159,114 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [session?.accessToken]);
   useEffect(() => {
+    if (!session || !isAdmin || setupBootstrapped || refreshing) return;
+    const plan = buildActivationPlan({
+      isAdmin: true,
+      providers,
+      bitcoinSyncs: [bitcoinSync, bitcoinTestnetSync, bitcoinTestnet4Sync].filter(
+        (value): value is BitcoinSyncPolicy => value !== null,
+      ),
+      finalizedSyncs: [ethereumSync, ethereumSepoliaSync, ethereumHoodiSync, solanaSync, solanaDevnetSync].filter(
+        (value): value is FinalizedSyncPolicy => value !== null,
+      ),
+      healthyProviders: health.filter((item) => item.status === 'HEALTHY').length,
+    });
+    // Keep opening activation guide on login until the verified stack is fully active.
+    if (!plan.active) setSetupOpen(true);
+    setSetupBootstrapped(true);
+  }, [
+    session,
+    isAdmin,
+    providers,
+    health,
+    bitcoinSync,
+    bitcoinTestnetSync,
+    bitcoinTestnet4Sync,
+    ethereumSync,
+    ethereumSepoliaSync,
+    ethereumHoodiSync,
+    solanaSync,
+    solanaDevnetSync,
+    refreshing,
+    setupBootstrapped,
+  ]);
+  function handleSetupNavigate(action: SetupAction) {
+    if (action.type === 'providers') {
+      setPage('providers');
+      if (action.openAdd) setAddOpen(true);
+      setSetupOpen(false);
+      return;
+    }
+    if (action.type === 'routing') {
+      setPage('routing');
+      setSetupOpen(false);
+      return;
+    }
+    setPage('overview');
+    setSetupOpen(false);
+  }
+  function handlePageGuideAction(action: GuideAction) {
+    setPageGuideOpen(false);
+    if (action.type === 'add-provider') {
+      setPage('providers');
+      setAddOpen(true);
+      return;
+    }
+    if (action.type === 'replay-setup') {
+      setSetupOpen(true);
+      return;
+    }
+    if (action.type === 'goto') {
+      setPage(action.page);
+      return;
+    }
+  }
+  useEffect(() => {
+    if (!session || refreshing || setupOpen) return;
+    if (pageGuideBootstrappedFor === page) return;
+    setPageGuideBootstrappedFor(page);
+    if (isPageGuideDismissed(page)) {
+      setPageGuideOpen(false);
+      return;
+    }
+    const bitcoinSyncs = [bitcoinSync, bitcoinTestnetSync, bitcoinTestnet4Sync].filter(
+      (value): value is BitcoinSyncPolicy => value !== null,
+    );
+    const finalizedSyncs = [ethereumSync, ethereumSepoliaSync, ethereumHoodiSync, solanaSync, solanaDevnetSync].filter(
+      (value): value is FinalizedSyncPolicy => value !== null,
+    );
+    const model = buildPageGuide(page, {
+      isAdmin: session.role === 'ROLE_ADMIN',
+      providers,
+      policies,
+      bitcoinSyncs,
+      finalizedSyncs,
+      alerts,
+      operationalEvents: operationalEvents.length,
+      analyticsRequests: analytics?.requests24h ?? null,
+    });
+    setPageGuideOpen(pageGuidePendingCount(model) > 0);
+  }, [
+    session,
+    page,
+    refreshing,
+    setupOpen,
+    pageGuideBootstrappedFor,
+    providers,
+    policies,
+    bitcoinSync,
+    bitcoinTestnetSync,
+    bitcoinTestnet4Sync,
+    ethereumSync,
+    ethereumSepoliaSync,
+    ethereumHoodiSync,
+    solanaSync,
+    solanaDevnetSync,
+    alerts,
+    operationalEvents.length,
+    analytics?.requests24h,
+  ]);
+  useEffect(() => {
     if (!session) return;
     const loadHistory=()=>api<HealthHistoryPoint[]>('/api/v1/health/history?hours=24').then(setHealthHistory).catch(()=>undefined);
     void loadHistory();
@@ -166,7 +293,37 @@ export default function App() {
     return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [notificationOpen]);
 
-  function logout() { setAccessToken(null); sessionStorage.removeItem('uci.session'); setSession(null); setProviders([]); setHealth([]); setHealthHistory([]); setPolicies([]); setBitcoinSync(null); setBitcoinTestnetSync(null); setBitcoinTestnet4Sync(null); setBitcoinObservations([]); setBitcoinTestnetObservations([]); setBitcoinTestnet4Observations([]); setEthereumSync(null); setEthereumSepoliaSync(null); setEthereumHoodiSync(null); setSolanaSync(null); setSolanaDevnetSync(null); setFinalizedObservations([]); setOperationalEvents([]); setAlerts([]); setAnalytics(null); setRoutingEvents([]); setPage('overview'); }
+  function logout() {
+    setAccessToken(null);
+    sessionStorage.removeItem('uci.session');
+    clearPageGuideDismissals();
+    setSession(null);
+    setProviders([]);
+    setHealth([]);
+    setHealthHistory([]);
+    setPolicies([]);
+    setBitcoinSync(null);
+    setBitcoinTestnetSync(null);
+    setBitcoinTestnet4Sync(null);
+    setBitcoinObservations([]);
+    setBitcoinTestnetObservations([]);
+    setBitcoinTestnet4Observations([]);
+    setEthereumSync(null);
+    setEthereumSepoliaSync(null);
+    setEthereumHoodiSync(null);
+    setSolanaSync(null);
+    setSolanaDevnetSync(null);
+    setFinalizedObservations([]);
+    setOperationalEvents([]);
+    setAlerts([]);
+    setAnalytics(null);
+    setRoutingEvents([]);
+    setPage('overview');
+    setSetupOpen(false);
+    setSetupBootstrapped(false);
+    setPageGuideOpen(false);
+    setPageGuideBootstrappedFor(null);
+  }
   async function addProvider(event: FormEvent) {
     event.preventDefault(); setSaving(true);
     try {
@@ -295,6 +452,30 @@ export default function App() {
   const title = t(nav.find(item => item.id === page)?.label || 'Overview');
   const pageTitle = page === 'settings' ? t('Settings') : title;
   const initials = session.username.slice(0, 1).toUpperCase();
+  const bitcoinSyncsLive = [bitcoinSync, bitcoinTestnetSync, bitcoinTestnet4Sync].filter(
+    (value): value is BitcoinSyncPolicy => value !== null,
+  );
+  const finalizedSyncsLive = [ethereumSync, ethereumSepoliaSync, ethereumHoodiSync, solanaSync, solanaDevnetSync].filter(
+    (value): value is FinalizedSyncPolicy => value !== null,
+  );
+  const activationPlan = buildActivationPlan({
+    isAdmin: !!isAdmin,
+    providers,
+    bitcoinSyncs: bitcoinSyncsLive,
+    finalizedSyncs: finalizedSyncsLive,
+    healthyProviders: health.filter((item) => item.status === 'HEALTHY').length,
+  });
+  const pageGuide = buildPageGuide(page, {
+    isAdmin: !!isAdmin,
+    providers,
+    policies,
+    bitcoinSyncs: bitcoinSyncsLive,
+    finalizedSyncs: finalizedSyncsLive,
+    alerts,
+    operationalEvents: operationalEvents.length,
+    analyticsRequests: analytics?.requests24h ?? null,
+  });
+  const pageGuidePending = pageGuidePendingCount(pageGuide);
 
   return <div className="shell">
     <aside className="sidebar">
@@ -314,9 +495,9 @@ export default function App() {
     <main className="main-area">
       <header className="topbar"><div className="breadcrumbs"><span>{t('Workspace')}</span><span className="crumb-slash">/</span><b>{pageTitle}</b></div><div className="top-actions"><div className="global-search-wrap"><label className="global-search"><Search size={15}/><input ref={searchInputRef} value={globalSearch} onFocus={()=>setGlobalSearchOpen(true)} onBlur={()=>setGlobalSearchOpen(false)} onChange={event=>{setGlobalSearch(event.target.value);setGlobalSearchOpen(true);}} onKeyDown={event=>{if(event.key==='Escape')setGlobalSearchOpen(false);if(event.key==='Enter'&&searchResults[0])openSearchResult(searchResults[0]);}} placeholder={t('Search anything...')} aria-label={t('Search providers, networks, alerts and pages')}/><kbd>⌘ K</kbd></label>{globalSearchOpen&&globalSearch.trim()&&<div className="global-search-results" role="listbox">{searchResults.length?searchResults.map((result,index)=><button type="button" role="option" aria-selected={index===0} key={`${result.subtitle}-${result.title}-${index}`} onMouseDown={event=>event.preventDefault()} onClick={()=>openSearchResult(result)}><span className="search-result-icon"><Search size={13}/></span><span><b>{result.title}</b><small>{result.subtitle}</small></span><ArrowUpRight size={13}/></button>):<div className="search-no-results">{t('No matching providers, networks, alerts, or pages.')}</div>}</div>}</div><div className="notification-wrap" ref={notificationRef}><button className="icon-button notification-button" aria-label={t('Notifications')} aria-expanded={notificationOpen} onClick={()=>setNotificationOpen(value=>!value)}><Bell size={17}/>{alerts.some(alert=>alert.status==='ACTIVE')&&<i/>}</button>{notificationOpen&&<div className="notification-popover"><div className="notification-popover-head"><div><b>{t('Recent alerts')}</b><small>{t('Latest 5 notifications')}</small></div><button onClick={()=>{setPage('alerts');setNotificationOpen(false);}}>{t('View all')}</button></div>{latestAlerts.length?latestAlerts.map(alert=><button className="notification-item" key={alert.id} onClick={()=>{setPage('alerts');setNotificationOpen(false);}}><span className={`notification-severity ${alert.severity.toLowerCase()}`}/><span className="notification-item-copy"><b>{alert.providerName}</b><small>{t(alert.message)}</small><em>{new Date(alert.createdAt).toLocaleString(language==='tr'?'tr-TR':'en-US')}</em></span><span className={`notification-state ${alert.status.toLowerCase()}`}>{t(alert.status==='ACTIVE'?'Active':'Resolved')}</span></button>):<div className="notification-empty">{t('No alerts recorded yet.')}</div>}</div>}</div><div className="top-divider"/><div className="top-avatar">{initials}</div></div></header>
       <div className="content">
-        <div className="page-heading"><div><div className="eyebrow"><span className="live-dot"/> {t('INFRASTRUCTURE OVERVIEW')}</div><h1>{page==='overview'?t('Good morning, {{name}}',{name:session.username}):pageTitle}</h1><p>{page==='overview'?t('Your blockchain infrastructure at a glance.'):page==='providers'?t('Manage the RPC connections powering your custody stack.'):page==='settings'?t('Personalize your workspace appearance and account preferences.'):t('Monitor and manage {{name}} across your infrastructure.',{name:title.toLowerCase()})}</p></div><div className="heading-actions">{!isAdmin&&<span className="view-badge"><Eye size={14}/> {t('View mode')}</span>}{page!=='settings'&&<button className="button secondary" onClick={()=>void refresh()}><Activity size={15} className={refreshing?'spin':''}/> {t('Refresh')}</button>}{isAdmin&&page==='providers'&&<button className="button primary" onClick={()=>setAddOpen(true)}><Plus size={16}/> {t('Add provider')}</button>}</div></div>
+        <div className="page-heading"><div><div className="eyebrow"><span className="live-dot"/> {t('INFRASTRUCTURE OVERVIEW')}</div><h1>{page==='overview'?t('Good morning, {{name}}',{name:session.username}):pageTitle}</h1><p>{page==='overview'?t('Your blockchain infrastructure at a glance.'):page==='providers'?t('Manage the RPC connections powering your custody stack.'):page==='settings'?t('Personalize your workspace appearance and account preferences.'):t('Monitor and manage {{name}} across your infrastructure.',{name:title.toLowerCase()})}</p></div><div className="heading-actions">{!isAdmin&&<span className="view-badge"><Eye size={14}/> {t('View mode')}</span>}{isAdmin&&<button type="button" className={`button secondary page-guide-trigger${!activationPlan.active?' has-pending':''}`} onClick={()=>setSetupOpen(true)}><Sparkles size={15}/> Aktivasyon{!activationPlan.active&&<span className="page-guide-count">{activationPlan.total-activationPlan.completed}</span>}</button>}<button type="button" className={`button secondary page-guide-trigger${pageGuidePending?' has-pending':''}`} onClick={()=>setPageGuideOpen(true)}><CircleHelp size={15}/> Sayfa klavuzu{pageGuidePending>0&&<span className="page-guide-count">{pageGuidePending}</span>}</button>{page!=='settings'&&<button className="button secondary" onClick={()=>void refresh()}><Activity size={15} className={refreshing?'spin':''}/> {t('Refresh')}</button>}{isAdmin&&page==='providers'&&<button className="button primary" onClick={()=>setAddOpen(true)}><Plus size={16}/> {t('Add provider')}</button>}</div></div>
         {error&&<div className="notice error-notice"><span>{t(error)}</span><button onClick={()=>setError('')}><X size={15}/></button></div>}
-        {page==='overview'&&<Overview providers={providers} health={healthById} analytics={analytics} alerts={alerts} onGo={setPage}/>}
+        {page==='overview'&&<Overview providers={providers} health={healthById} analytics={analytics} alerts={alerts} onGo={setPage} activationPlan={activationPlan} onOpenActivation={()=>setSetupOpen(true)}/>}
         {page==='providers'&&<Providers providers={filteredProviders} health={healthById} total={providers.length} networksCount={networksInUse.size} isAdmin={!!isAdmin} search={search} setSearch={setSearch} toggleProvider={toggleProvider} setProviderOperator={openProviderControls} reorderProviders={reorderProviders} removeProvider={removeProvider}/>}
         {page==='networks'&&<Networks providers={providers} health={healthById} isAdmin={!!isAdmin}/>}
         {page==='p2p'&&<P2pPage isAdmin={!!isAdmin}/>}
@@ -325,10 +506,25 @@ export default function App() {
         {page==='operations'&&<OperationsPage events={operationalEvents}/>}
         {page==='analytics'&&<AnalyticsPage summary={analytics} events={routingEvents} healthHistory={healthHistory}/>}
         {page==='alerts'&&<AlertsPage alerts={alerts}/>}
-        {page==='settings'&&<Settings theme={theme} onThemeChange={value=>{localStorage.setItem('uci.theme',value);document.documentElement.dataset.theme=value;setTheme(value);}} language={language} onLanguageChange={setLanguage} session={session}/>}
+        {page==='settings'&&<Settings theme={theme} onThemeChange={value=>{localStorage.setItem('uci.theme',value);document.documentElement.dataset.theme=value;setTheme(value);}} language={language} onLanguageChange={setLanguage} session={session} onReplaySetup={()=>setSetupOpen(true)}/>}
         <footer className="page-footer"><span>© 2026 {appConfig.productName}</span><span><span className="footer-status"/> {t('Control plane connected')} <span className="footer-sep">·</span> v1.0.0</span></footer>
       </div>
     </main>
+    {setupOpen&&isAdmin&&(
+      <SetupWizard
+        plan={activationPlan}
+        onNavigate={handleSetupNavigate}
+        onClose={()=>setSetupOpen(false)}
+      />
+    )}
+    {pageGuideOpen&&!setupOpen&&(
+      <PageGuideWizard
+        key={page}
+        model={pageGuide}
+        onAction={handlePageGuideAction}
+        onClose={()=>{dismissPageGuide(page);setPageGuideOpen(false);}}
+      />
+    )}
     {editProvider&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget&&!saving)setEditProvider(null)}}><div className="modal" role="dialog" aria-modal="true"><div className="modal-heading"><div><span className="modal-icon"><ShieldCheck size={18}/></span><h2>Operator &amp; RPS controls</h2><p>{editProvider.name} · {editProvider.networkCode}</p></div><button className="icon-button" onClick={()=>setEditProvider(null)} aria-label={t('Close')} disabled={saving}><X size={17}/></button></div><form onSubmit={saveProviderControls} className="provider-form"><label>Independent operator key<input required={requiresOperatorKey(editProvider.networkCode)} pattern="[a-z0-9][a-z0-9._-]{1,63}" maxLength={64} value={editOperator} onChange={e=>setEditOperator(e.target.value.toLowerCase())}/><small>Matches backend operatorKey independence rules for sync quorum.</small></label><label>Contracted RPS limit<input required type="number" min="1" max="10000" value={editMaxRps} onChange={e=>setEditMaxRps(Number(e.target.value))}/><small>Gateway uses at most 80% of this contract limit.</small></label>{editProvider.rateLimitedUntil&&<div className="notice error-notice"><span>Rate-limited until {new Date(editProvider.rateLimitedUntil).toLocaleString()}</span></div>}<div className="modal-footer"><button type="button" className="button secondary" onClick={()=>setEditProvider(null)} disabled={saving}>{t('Cancel')}</button><button disabled={saving} className="button primary">{saving?t('Saving…'):'Save controls'}</button></div></form></div></div>}
     {addOpen&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setAddOpen(false)}}><div className="modal" role="dialog" aria-modal="true"><div className="modal-heading"><div><span className="modal-icon"><Plus size={18}/></span><h2>{t('Add provider')}</h2><p>{t('Connect an RPC endpoint to your infrastructure.')}</p></div><button className="icon-button" onClick={()=>setAddOpen(false)} aria-label={t('Close')}><X size={17}/></button></div><form onSubmit={addProvider} className="provider-form"><label>{t('Provider name')}<input required maxLength={120} placeholder={t('e.g. PublicNode Ethereum')} value={newName} onChange={e=>setNewName(e.target.value)}/></label><label>Independent operator key<input required={requiresOperatorKey(newNetwork)} pattern="[a-z0-9][a-z0-9._-]{1,63}" maxLength={64} placeholder="e.g. quicknode" value={newOperator} onChange={e=>setNewOperator(e.target.value.toLowerCase())}/><small>Required for Bitcoin, Ethereum, and Solana. Same company endpoints share one quorum vote.</small></label><label>Contracted RPS limit<input required type="number" min="1" max="10000" value={newMaxRps} onChange={e=>setNewMaxRps(Number(e.target.value))}/><small>The gateway uses at most 80% and reserves capacity for recovery probes.</small></label><label>{t('Blockchain network')}<select value={newNetwork} onChange={e=>setNewNetwork(e.target.value)}>{networkOptions.map(n=><option key={n} value={n}>{t(networkName(n))}</option>)}</select></label><label>{t('RPC endpoint URL')}<input required type="url" placeholder={t('https://your-rpc-endpoint')} value={newUrl} onChange={e=>setNewUrl(e.target.value)}/><small>{t('Credentials in URLs can be exposed in logs. Use a private endpoint or secret manager for production.')}</small></label><div className="capability-options"><label><input type="checkbox" checked={newBatch} onChange={e=>setNewBatch(e.target.checked)}/> Batch RPC</label><label><input type="checkbox" checked={newArchive} onChange={e=>setNewArchive(e.target.checked)}/> Archive</label><label><input type="checkbox" checked={newDebug} onChange={e=>setNewDebug(e.target.checked)}/> Debug / trace</label></div><div className="modal-footer"><button type="button" className="button secondary" onClick={()=>setAddOpen(false)}>{t('Cancel')}</button><button disabled={saving} className="button primary">{saving?t('Saving…'):t('Add provider')}</button></div></form></div></div>}
   </div>;
@@ -341,7 +537,7 @@ function Login({onLogin}:{onLogin:(s:Session)=>void}) {
   return <div className="login-page"><div className="login-art"><div className="login-art-grid"/><div className="login-brand"><div className="brand-mark"><Blocks size={21}/></div><span>verified<span>rpc</span></span></div><div className="login-art-copy"><div className="art-eyebrow"><Sparkles size={14}/> CUSTODY-GRADE READS</div><h2>{t('One reliable layer')}<br/>{t('for every chain.')}</h2><p>Tip-pinned quorum, Option-1 binds, fail-closed verified RPC — one control plane for BTC, ETH, and SOL.</p><div className="art-metrics"><div><b>2/3</b><span>MAJORITY</span></div><div><b>3</b><span>CHAINS</span></div><div><b>1</b><span>{t('CONTROL PLANE')}</span></div></div></div><div className="login-art-foot"><span>FAIL-CLOSED · OPERATOR-AWARE · TIP-PINNED</span><span>© 2026 VERIFIED RPC</span></div></div><div className="login-panel"><div className="login-top"><span>{t('Workspace access')}</span><button className="help-link"><CircleHelp size={15}/>{t('Help')}</button></div><div className="login-form-wrap"><div className="login-symbol"><ShieldCheck size={24}/></div><h1>{t('Welcome back')}</h1><p>{t('Sign in to your infrastructure workspace.')}</p><form onSubmit={submit}><label>{t('Username')}<input autoComplete="username" required autoFocus placeholder={t('Enter your username')} value={username} onChange={e=>setUsername(e.target.value)}/></label><label>{t('Password')}<div className="password-field"><input autoComplete="current-password" required type="password" placeholder={t('Enter your password')} value={password} onChange={e=>setPassword(e.target.value)}/><span><Shield size={14}/></span></div></label>{error&&<div className="login-error">{error}</div>}<button className="button primary login-submit" disabled={busy}>{busy?t('Signing in…'):t('Sign in securely')}<ArrowUpRight size={16}/></button></form><div className="login-info"><ShieldCheck size={15}/><span>{t('Role permissions protect your workspace.')}</span></div></div><div className="login-legal"><span>© 2026 {appConfig.productName}</span><span>{t('Privacy')} <i>·</i> {t('Terms')} <i>·</i> {t('Security')}</span></div></div></div>;
 }
 
-function Overview({providers,health,analytics,alerts,onGo}:{providers:Provider[];health:Map<number,ProviderHealth>;analytics:AnalyticsSummary|null;alerts:Alert[];onGo:(p:Page)=>void}) {
+function Overview({providers,health,analytics,alerts,onGo,activationPlan,onOpenActivation}:{providers:Provider[];health:Map<number,ProviderHealth>;analytics:AnalyticsSummary|null;alerts:Alert[];onGo:(p:Page)=>void;activationPlan:ReturnType<typeof buildActivationPlan>;onOpenActivation:()=>void}) {
   const {t,language}=useI18n();
   const samples=Array.from(health.values());
   const healthy=samples.filter(item=>item.status==='HEALTHY').length;
@@ -349,6 +545,7 @@ function Overview({providers,health,analytics,alerts,onGo}:{providers:Provider[]
   const networkCount=new Set(providers.map(item=>item.networkCode)).size;
   const uptime=samples.length?Math.round(healthy/samples.length*100):null;
   return <>
+    <ActivationProgressCard plan={activationPlan} onOpen={onOpenActivation} onGo={(page)=>onGo(page)}/>
     <section className="metric-grid">
       <Metric title={t('Monitored providers')} value={samples.length?`${healthy} / ${samples.length}`:'—'} delta={uptime===null?t('Waiting for first RPC probe'):t('{{percent}}% currently healthy',{percent:uptime})} icon={<Activity size={17}/>} accent="green"/>
       <Metric title={t('Enabled endpoints')} value={providers.filter(p=>p.enabled).length} delta={t('{{count}} configured',{count:providers.length})} icon={<Layers3 size={17}/>} accent="blue"/>
@@ -420,7 +617,7 @@ function Providers({providers,health,total,networksCount,isAdmin,search,setSearc
   </>;
 }
 
-function Settings({theme,onThemeChange,language,onLanguageChange,session}:{theme:Theme;onThemeChange:(theme:Theme)=>void;language:Language;onLanguageChange:(language:Language)=>void;session:Session}) {
+function Settings({theme,onThemeChange,language,onLanguageChange,session,onReplaySetup}:{theme:Theme;onThemeChange:(theme:Theme)=>void;language:Language;onLanguageChange:(language:Language)=>void;session:Session;onReplaySetup:()=>void}) {
   const {t}=useI18n();
   return <div className="settings-grid">
     <section className="card settings-card">
@@ -438,6 +635,12 @@ function Settings({theme,onThemeChange,language,onLanguageChange,session}:{theme
       <div className="account-settings-row"><span>{t('Username')}</span><b>{session.username}</b></div>
       <div className="account-settings-row"><span>{t('Role')}</span><b>{t(session.role==='ROLE_ADMIN'?'Administrator':'View mode')}</b></div>
       <div className="account-settings-row"><span>{t('Session expires')}</span><b>{new Date(session.expiresAt).toLocaleString(language==='tr'?'tr-TR':'en-US')}</b></div>
+      {session.role==='ROLE_ADMIN'&&(
+        <div className="account-settings-row setup-replay-row">
+          <span>Activation guide</span>
+          <button type="button" className="button secondary compact-button" onClick={onReplaySetup}>Open checklist</button>
+        </div>
+      )}
     </section>
   </div>;
 }

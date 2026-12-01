@@ -27,7 +27,7 @@ app:
     service-client-id: ${SERVICE_CLIENT_ID:custody-core}
     service-client-secret: ${SERVICE_CLIENT_SECRET:LocalServiceSecret123!ChangeMe}
   p2p:
-    enabled: ${P2P_GATEWAY_ENABLED:true}
+    enabled: ${P2P_GATEWAY_ENABLED:false}
     listen-address: ${P2P_LISTEN_ADDRESS:0.0.0.0}
     bitcoin-listen-port: ${P2P_BITCOIN_PORT:8333}
     bitcoin-signet-listen-port: ${P2P_BITCOIN_SIGNET_PORT:38333}
