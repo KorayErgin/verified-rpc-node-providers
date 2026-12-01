@@ -9,8 +9,53 @@ transaction signing sorumluluğu taşımaz. Temel amacı RPC bağlantılarını 
 bağımlılığını azaltmak, zincir verisini ağın özelliklerine uygun şekilde doğrulamak ve operasyonel
 kanıt üretmektir.
 
+## Ekran görüntüleri
+
+Aşağıdaki görseller yerel boş sistem üzerinden alınmıştır (Türkçe UI, mock provider yok).
+
+### Giriş
+
+![Giriş ekranı](docs/screenshots/01-login.png)
+
+### Aktivasyon klavuzu
+
+Boş kontrol düzleminde admin girişinde açılan adım adım aktivasyon sihirbazı. Sol listede tamamlanma durumu, sağda **Neden** / **Nasıl yapılır** anlatımı görünür.
+
+![Aktivasyon klavuzu](docs/screenshots/02-activation-wizard.png)
+
+### Genel bakış
+
+Aktivasyon ilerleme kartı, bekleyen adım rozetleri ve altyapı özeti.
+
+![Genel bakış](docs/screenshots/03-overview.png)
+
+### RPC uç noktaları
+
+![RPC uç noktaları](docs/screenshots/04-providers.png)
+
+### Yönlendirme / verified sync
+
+![Yönlendirme politikaları](docs/screenshots/05-routing.png)
+
+### Düğüm izleme
+
+![Düğüm izleme](docs/screenshots/06-node-monitoring.png)
+
+### Operasyonlar ve denetim
+
+![Operasyonlar ve denetim](docs/screenshots/07-operations.png)
+
+### Ayarlar
+
+![Ayarlar](docs/screenshots/08-settings.png)
+
+### Aktivasyon ilerleme görünümü
+
+![Aktivasyon ilerleme](docs/screenshots/09-activation-progress.png)
+
 ## İçindekiler
 
+- [Ekran görüntüleri](#ekran-görüntüleri)
 - [Temel özellikler](#temel-özellikler)
 - [Güvenlik modeli](#güvenlik-modeli)
 - [Desteklenen ağlar](#desteklenen-ağlar)
@@ -24,7 +69,6 @@ kanıt üretmektir.
 - [Normal proxy, quorum verify ve verified RPC farkı](#normal-proxy-quorum-verify-ve-verified-rpc-farkı)
 - [RPS ve 429 yönetimi](#rps-ve-429-yönetimi)
 - [Transaction broadcast](#transaction-broadcast)
-- [Ekran görüntüleri](#ekran-görüntüleri)
 - [UI ekranları](#ui-ekranları)
 - [Audit, log ve hassas veri güvenliği](#audit-log-ve-hassas-veri-güvenliği)
 - [P2P gateway](#p2p-gateway)
@@ -831,50 +875,6 @@ curl -X POST \
   -H "Authorization: Bearer ${SERVICE_TOKEN}" \
   "http://localhost:8080/api/v1/broadcasts/withdrawal-2026-000001/reconcile?networkCode=ETHEREUM_MAINNET"
 ```
-
-## Ekran görüntüleri
-
-Aşağıdaki görseller yerel boş sistem üzerinden alınmıştır (Türkçe UI, mock provider yok).
-
-### Giriş
-
-![Giriş ekranı](docs/screenshots/01-login.png)
-
-### Aktivasyon klavuzu
-
-Boş kontrol düzleminde admin girişinde açılan adım adım aktivasyon sihirbazı. Sol listede tamamlanma durumu, sağda **Neden** / **Nasıl yapılır** anlatımı görünür.
-
-![Aktivasyon klavuzu](docs/screenshots/02-activation-wizard.png)
-
-### Genel bakış
-
-Aktivasyon ilerleme kartı, bekleyen adım rozetleri ve altyapı özeti.
-
-![Genel bakış](docs/screenshots/03-overview.png)
-
-### RPC uç noktaları
-
-![RPC uç noktaları](docs/screenshots/04-providers.png)
-
-### Yönlendirme / verified sync
-
-![Yönlendirme politikaları](docs/screenshots/05-routing.png)
-
-### Düğüm izleme
-
-![Düğüm izleme](docs/screenshots/06-node-monitoring.png)
-
-### Operasyonlar ve denetim
-
-![Operasyonlar ve denetim](docs/screenshots/07-operations.png)
-
-### Ayarlar
-
-![Ayarlar](docs/screenshots/08-settings.png)
-
-### Aktivasyon ilerleme görünümü
-
-![Aktivasyon ilerleme](docs/screenshots/09-activation-progress.png)
 
 ## UI ekranları
 
