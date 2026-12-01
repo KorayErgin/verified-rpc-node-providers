@@ -25,8 +25,9 @@ export type FinalizedSyncPolicy = {
   networkCode:'ETHEREUM_MAINNET'|'ETHEREUM_SEPOLIA'|'ETHEREUM_HOODI'|'SOLANA_MAINNET'|'SOLANA_DEVNET';
   protocol:'ETHEREUM'|'SOLANA';
   enabled:boolean; providerCount:number; activeProviderCount:number; requiredAgreement:number;
-  independentOperatorCount:number; securityModel:'INDEPENDENT_OPERATOR_BYZANTINE_QUORUM';
+  independentOperatorCount:number; securityModel:'INDEPENDENT_OPERATOR_MAJORITY_QUORUM'|string;
   pollIntervalMs:number; batchSize:number; staleAfterMs:number; providerIds:number[];
+  bootstrapCheckpointHash:string|null;
   cursorHeight:number; tipHeight:number; tipHash:string|null; status:string; lastError:string|null;
   lastQuorumAt:string|null; lastCycleAt:string|null; updatedAt:string;
 };

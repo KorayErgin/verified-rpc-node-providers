@@ -1,5 +1,5 @@
 export const appConfig = {
-  productName: import.meta.env.VITE_PRODUCT_NAME || 'Unified Infrastructure',
+  productName: import.meta.env.VITE_PRODUCT_NAME || 'Verified RPC',
   apiBaseUrl: (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, ''),
 };
 

@@ -6,6 +6,7 @@ import { useI18n } from '../../i18n';
 import { NetworkIcon } from '../../components/NetworkIcon';
 import { BitcoinSyncPanel } from './BitcoinSyncPanel';
 import { FinalizedSyncPanel } from './FinalizedSyncPanel';
+import { VerifiedRpcConsole } from './VerifiedRpcConsole';
 
 const strategies = [
   { id:'PRIORITY', name:'Priority order', description:'Use the first healthy provider in configured primary, secondary, and tertiary order.' },
@@ -31,6 +32,8 @@ export function RoutingPage({policies,health,providers,bitcoinSyncs,bitcoinObser
     {bitcoinSyncs.map(sync=><BitcoinSyncPanel key={sync.networkCode} policy={sync} providers={providers} health={health} observations={bitcoinObservations.filter(item=>item.networkCode===sync.networkCode)} isAdmin={isAdmin} onSave={onSaveBitcoinSync}/>)}
     <div className="section-title"><div><h2>Verified finalized RPC</h2><p>Configure strict-majority finalized checkpoints for Ethereum and Solana.</p></div></div>
     {finalizedSyncs.map(sync=><FinalizedSyncPanel key={sync.networkCode} policy={sync} providers={providers} health={health} observations={finalizedObservations.filter(item=>item.networkCode===sync.networkCode)} isAdmin={isAdmin} onSave={onSaveFinalizedSync}/>)}
+    <div className="section-title"><div><h2>Verified RPC console</h2><p>Probe tip-pinned /verified-rpc with a SERVICE verify-scoped JWT.</p></div></div>
+    <VerifiedRpcConsole />
     <div className="section-title"><div><h2>{t('Network routing policies')}</h2><p>{t('Choose how the gateway ranks providers and handles fallback.')}</p></div><span className="policy-hint"><CircleHelp size={13}/> {t('Changes take effect immediately')}</span></div>
     {!policies.length&&<div className="card empty-state-box"><SlidersHorizontal size={20}/><b>{t('No networks configured')}</b><span>{t('Add a provider to create a routing policy.')}</span></div>}
     <div className="policy-grid">{policies.map(policy=>{const draft=drafts[policy.networkCode]||policy;const options=health.size;const checked=[...health.values()].filter(h=>h.networkCode===policy.networkCode);return <article className="card policy-card" key={policy.networkCode}>
